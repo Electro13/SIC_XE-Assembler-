@@ -1,0 +1,52 @@
+#ifndef SCIXEASSEMBLER_H
+#define SCIXEASSEMBLER_H
+
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <sstream>
+#include <vector>
+
+//instuction formats
+typedef enum {
+    FORMAT_1 = 1,
+    FORMAT_2 = 2,
+    FORMAT_3 = 3,
+    FORMAT_4 = 4,
+    FORMAT_3_4 = 0,
+} scixeAsm_instructionFormats;
+
+//opcode information
+struct scixeAsm_opCode {
+    std::string mnemonic;
+    int code;
+    scixeAsm_instructionFormats format;
+};
+
+//symbol information
+struct scixeAsm_symbol {
+    std::string symbol;
+    int locctr; 
+};
+
+//assembler class
+class scixeAssembler {
+public:
+
+    //takes file and assembles it. returns whether the assembly succeded or not.
+    static bool assembleFile(std::string file);
+
+private:
+
+    //pass one of the assembler. takes the name of the assembly file and returns the name of the intermediate file.
+    static std::string passOne(std::string file);
+
+    //pass two of the assembler. takes the name of the intermediate file and returns whether the program ran successfully or not.
+    static bool passTwo(std::string file);
+
+    //symbol table
+    static std::vector<scixeAsm_symbol> symTab;
+
+};
+
+#endif

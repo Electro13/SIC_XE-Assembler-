@@ -1,0 +1,6 @@
+out/*
+build/*
+/.vs
+.idea/
+CMakeSettings.json
+Makefile

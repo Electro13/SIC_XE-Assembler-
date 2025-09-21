@@ -1,0 +1,241 @@
+#include "scixeAssembler.h"
+
+//symbol table
+std::vector<scixeAsm_symbol> scixeAssembler::symTab;
+
+//operation table
+const scixeAsm_opCode opTab[] = {
+    {"ADD", 0x18, FORMAT_3_4,},
+    {"ADDF", 0x58, FORMAT_3_4,},
+    {"ADDR", 0x90, FORMAT_2,},
+    {"AND", 0x40, FORMAT_3_4,},
+    {"CLEAR", 0xB4, FORMAT_2,},
+    {"COMP", 0x28, FORMAT_3_4,},
+    {"COMPF", 0x88, FORMAT_3_4,},
+    {"COMPR", 0xA0, FORMAT_2,},
+    {"DIV", 0x24, FORMAT_3_4,},
+    {"DIVF", 0x64, FORMAT_3_4,},
+    {"DIVR", 0x9C, FORMAT_2,},
+    {"FIX", 0xC4, FORMAT_1,},
+    {"FLOAT", 0xC0, FORMAT_1,},
+    {"HIO", 0xF4, FORMAT_1,},
+    {"J", 0x3C, FORMAT_3_4,},
+    {"JEQ", 0x30, FORMAT_3_4,},
+    {"JGT", 0x34, FORMAT_3_4,},
+    {"JLT", 0x38, FORMAT_3_4,},
+    {"JSUB", 0x48, FORMAT_3_4,},
+    {"LDA", 0x00, FORMAT_3_4,},
+    {"LDB", 0x68, FORMAT_3_4,},
+    {"LDCH", 0x50, FORMAT_3_4,},
+    {"LDF", 0x70, FORMAT_3_4,},
+    {"LDL", 0x08, FORMAT_3_4,},
+    {"LDS", 0x6C, FORMAT_3_4,},
+    {"LDT", 0x74, FORMAT_3_4,},
+    {"LDX", 0x04, FORMAT_3_4,},
+    {"LPS", 0xD0, FORMAT_3_4,},
+    {"MUL", 0x20, FORMAT_3_4,},
+    {"MULF", 0x60, FORMAT_3_4,},
+    {"MULR", 0x98, FORMAT_2,},
+    {"NORM", 0xC8, FORMAT_1,},
+    {"OR", 0x44, FORMAT_3_4,},
+    {"RD", 0xD8, FORMAT_3_4,},
+    {"RMO", 0xAC, FORMAT_2,},
+    {"RSUB", 0x4C, FORMAT_3_4,},
+    {"SHIFTL", 0xA4, FORMAT_2,},
+    {"SHIFTR", 0xA8, FORMAT_2,},
+    {"SIO", 0xF0, FORMAT_1,},
+    {"SSK", 0xEC, FORMAT_3_4,},
+    {"STA", 0x0C, FORMAT_3_4,},
+    {"STB", 0x78, FORMAT_3_4,},
+    {"STCH", 0x54, FORMAT_3_4,},
+    {"STF", 0x80, FORMAT_3_4,},
+    {"STI", 0xD4, FORMAT_3_4,},
+    {"STL", 0x14, FORMAT_3_4,},
+    {"STS", 0x7C, FORMAT_3_4,},
+    {"STSW", 0xE8, FORMAT_3_4,},
+    {"STT", 0x84, FORMAT_3_4,},
+    {"STX", 0x10, FORMAT_3_4,},
+    {"SUB", 0x1C, FORMAT_3_4,},
+    {"SUBF", 0x5C, FORMAT_3_4,},
+    {"SUBR", 0x94, FORMAT_2,},
+    {"SVC", 0xB0, FORMAT_2,},
+    {"TD", 0xE0, FORMAT_3_4,},
+    {"TIO", 0xF8, FORMAT_1,},
+    {"TIX", 0x2C, FORMAT_3_4,},
+    {"TIXR", 0xB8, FORMAT_2,},
+    {"WD", 0xDC, FORMAT_3_4,},
+};
+
+bool scixeAssembler::assembleFile(std::string file){
+
+    //execute pass one and return the intermediate file
+    std::string intFile = passOne(file);
+
+    //if passOne returns nothing, then an error has occured and we shouldn't execute pass two
+    if(intFile == ""){
+        return 1;
+    }
+
+    //execute pass two and return its error value
+    bool err = passTwo(intFile);
+
+    return err;
+
+}
+
+std::string scixeAssembler::passOne(std::string file){
+
+    //open the in-file and create the out file for pass one
+    std::ifstream inFile(FILES_PATH "assembly/" + file);
+    if(!inFile){
+        std::cerr << "ERROR: file not found" << std::endl;
+        return "";
+    }
+
+    std::string file1 = FILES_PATH "out/" + file.substr(0, file.find(".")) + ".txt";
+    std::ofstream outFile(file1);
+
+    //parse through every line in the assembly file
+    std::string line;
+    int LOCCTR = 0;
+    while(getline(inFile, line)){
+
+        //string parsing to find tokens
+        std::stringstream ss(line);
+        //0 = label, 1 = opcode, 2 = operand
+        std::string tokens[3];
+        char c;
+        bool getSuccess;
+        bool commentFound = false;
+
+        for(int i = 0; i < 3; i++){
+
+            while(true){
+
+                getSuccess = (bool)ss.get(c);
+
+                if(c == ' ' || c == '\t' || c == '\n' || !getSuccess){
+                    break;
+                }
+
+                if(c == '.'){
+                    commentFound = true;
+                    break;
+                }
+                tokens[i] += c;
+
+            }
+
+            if(commentFound){
+                break;
+            }
+
+        }
+
+        //if opcode is start, set LOCCTR to start address. if opcode is end, stop assembling
+        if(tokens[1] == "START"){
+            //TODO: Implement setting LOCCTR to start address
+            continue;
+        } else if(tokens[1] == "END"){
+            break;
+        }
+
+        //check for data in the label field
+        if(tokens[0] != ""){
+            
+            int index = -1;
+            
+            for(int i = 0; i < symTab.size(); i++){
+                if(tokens[0] == symTab[i].symbol){
+                    index = i;
+                    break;
+                }
+            }
+
+            //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
+            if(index == -1){
+                symTab.push_back({tokens[0], LOCCTR});
+            } else {
+                file1 = "";
+                std::cerr << "ERROR: duplicate symbol!" << std::endl;
+                break;
+            }
+        }
+
+        //check for data in the opcode field
+        if(tokens[1] != ""){
+
+            //check for extended format
+            bool extended = false;
+
+            if(tokens[1][0] == '+'){
+                extended = true;
+                tokens[1].erase(0, 1);
+            }
+
+            //find length for psudo-codes
+            if(tokens[1] == "WORD"){
+                LOCCTR += 3;
+            } else if(tokens[1] == "RESW"){
+                LOCCTR += 3 * std::stoi(tokens[2]);
+            } else if(tokens[1] == "RESB"){
+                LOCCTR += std::stoi(tokens[2]);
+            } else if(tokens[1] == "BYTE"){
+                //TODO: add length of constant to LOCCTR
+            } else {
+
+                //find the optab entry for the opcode
+                int index = -1;
+
+                for(int i = 0; i < sizeof(opTab)/sizeof(scixeAsm_opCode); i++){
+                    if(tokens[1] == opTab[i].mnemonic){
+                        index = i;
+                        break;
+                    }
+                }
+
+                //add the length of the instruction to the command
+                if(index > -1){
+                    if(opTab[index].format == FORMAT_3_4){
+                        if(extended){
+                            LOCCTR += 4;
+                        } else {
+                            LOCCTR += 3;
+                        }
+                    } else {
+                        LOCCTR += opTab[index].format;
+                    }
+                } else {
+                    file1 = "";
+                    std::cerr << "ERROR: mnemonic not found" << std::endl;
+                    break;
+                }
+
+            }
+        }
+
+        //write tokens to file seperated with spaces
+        for(int i = 0; i < 3; i++){
+            outFile << tokens[i] << " ";
+        }
+        outFile << std::endl;
+
+    }
+
+    //record program length 
+    outFile << std::to_string(LOCCTR) << std::endl;
+
+    //close files
+    outFile.close();
+    inFile.close();
+
+    //return outfile name
+    return file1;
+
+}
+
+bool scixeAssembler::passTwo(std::string file){
+
+    return 0;
+
+}
