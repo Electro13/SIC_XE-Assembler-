@@ -236,6 +236,38 @@ std::string scixeAssembler::passOne(std::string file){
 
 bool scixeAssembler::passTwo(std::string file){
 
+    //read input line from intermediate file
+    //if OPCODE == "START"
+        //write listing line
+        //read next input line
+    //write Header record to object program
+    //initialize first Text record
+    //while OPCODE != "END"
+        //if this is not a comment line
+            //search OPTAB for OPCODE
+            //if found
+                //if there is a symbol in OPERAND field
+                    //search SYMTAB for OPERAND
+                    //if found
+                        //store symbol value as operand address
+                    //else
+                        //store 0 as operand address
+                        //set error flag (undefined symbol)
+                //else
+                    //store 0 as operand address
+                //assemble the object code instruction
+            //else if OPCODE == "BTYE" or "WORD"
+                //convert constant to object code
+            //if object code will not fit into the current Text record
+                //write Text record to object program
+                //initialize new Text record
+            //add object code to Text record
+        //write listing line
+        //read next input line
+    //write last Text record to object program
+    //write End record to object program
+    //write last listing line
+
     return 0;
 
 }
