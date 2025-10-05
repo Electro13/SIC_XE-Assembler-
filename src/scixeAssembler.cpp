@@ -1,4 +1,7 @@
 #include "scixeAssembler.h"
+#include <vector>
+#include <iostream>
+#include <sstream>
 
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
@@ -71,6 +74,8 @@ bool scixeAssembler::assembleFile(std::string file){
     //execute pass one and return the intermediate file
     std::string intFile = passOne(file);
 
+    std::cout << "Pass 1 Completed" << std::endl;
+
     //if passOne returns nothing, then an error has occured and we shouldn't execute pass two
     if(intFile == ""){
         return 1;
@@ -78,6 +83,9 @@ bool scixeAssembler::assembleFile(std::string file){
 
     //execute pass two and return its error value
     bool err = passTwo(intFile);
+
+    std::cout << "Pass 2 Completed" << std::endl;
+    scanf("dummy");
 
     return err;
 
@@ -236,17 +244,96 @@ std::string scixeAssembler::passOne(std::string file){
 
 bool scixeAssembler::passTwo(std::string file){
 
+    std::ifstream intFile(file);
+    if(!intFile){
+        std::cerr << "ERROR: file not found" << std::endl;
+        return "";
+    }
+
+    //output files
+    std::ofstream listing(FILES_PATH "out/listing.txt");
+    std::ofstream objectProgram(FILES_PATH "out/object-program.txt");
+
+    std::string line;
+    
     //read input line from intermediate file
+    getline(intFile,line);
+
+    std::string token = "";
+    std::vector<std::string> tokens;
+    std::istringstream iss(line);
+
+    //get tokens
+    while (iss >> token) {
+        tokens.push_back(token);
+    }
+
+    std::string opcode = "";
+    int opcodeLoc = 0;
+    std::string start = "000000";
+
+    if (tokens.size() <= 2) {
+        //opcode is first
+        opcode = tokens[0];
+        opcodeLoc = 0;
+    } else {
+        opcode = tokens[1];
+        opcodeLoc = 1;
+    }
+
     //if OPCODE == "START"
+    if (opcode == "START") {
         //write listing line
+        listing << line << std::endl;
         //read next input line
+        getline(intFile,line);
+
+        start = tokens[opcodeLoc + 1];
+        
+        if (start.length() < 6) {
+            start.insert(0, 6 - start.length(), '0');
+        }
+    }
+
     //write Header record to object program
+    objectProgram << "H" << "BASIC" << " " << start << "LENGTHINBYTES" << std::endl; //TODO: Any file name
+
     //initialize first Text record
     //while OPCODE != "END"
+    while (getline(intFile,line)) {
+
+        token = "";
+        tokens.clear();
+        std::istringstream iss(line);
+
+        //get tokens
+        while (iss >> token) {
+            tokens.push_back(token);
+        }
+
+        if (tokens.size() <= 2) {
+            //opcode is first
+            opcode = tokens[0];
+            opcodeLoc = 0;
+        } else {
+            opcode = tokens[1];
+            opcodeLoc = 1;
+        }
+
         //if this is not a comment line
+        if (tokens[0] != ".") {
             //search OPTAB for OPCODE
+            bool found = false;
+            for (int i = 0; i < sizeof(opTab) / sizeof(opTab[0]); i++) {
+                if (opTab[i].mnemonic == opcode) {
+                    found = true;
+                }
+            }
+
             //if found
+            if (found) {
                 //if there is a symbol in OPERAND field
+                
                     //search SYMTAB for OPERAND
                     //if found
                         //store symbol value as operand address
@@ -256,17 +343,25 @@ bool scixeAssembler::passTwo(std::string file){
                 //else
                     //store 0 as operand address
                 //assemble the object code instruction
+
             //else if OPCODE == "BTYE" or "WORD"
+            } else if (opcode == "BYTE" || opcode == "WORD") {
                 //convert constant to object code
+            }
             //if object code will not fit into the current Text record
                 //write Text record to object program
                 //initialize new Text record
             //add object code to Text record
+        }
         //write listing line
         //read next input line
+    }
     //write last Text record to object program
     //write End record to object program
     //write last listing line
+
+    listing.close();
+    objectProgram.close();
 
     return 0;
 
