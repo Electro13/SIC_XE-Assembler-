@@ -244,6 +244,9 @@ std::string scixeAssembler::passOne(std::string file){
 
 bool scixeAssembler::passTwo(std::string file){
 
+    int LOCCTR = 0;
+    int addressLength = 0;
+
     std::ifstream intFile(file);
     if(!intFile){
         std::cerr << "ERROR: file not found" << std::endl;
@@ -255,13 +258,16 @@ bool scixeAssembler::passTwo(std::string file){
     std::ofstream objectProgram(FILES_PATH "out/object-program.txt");
 
     std::string line;
-    
-    //read input line from intermediate file
-    getline(intFile,line);
+    std::vector<std::string> lines;
+    int currentLine = 0;
+
+    while(getline(intFile,line)) {
+        lines.push_back(line);
+    }
 
     std::string token = "";
     std::vector<std::string> tokens;
-    std::istringstream iss(line);
+    std::istringstream iss(lines[0]);
 
     //get tokens
     while (iss >> token) {
@@ -283,30 +289,40 @@ bool scixeAssembler::passTwo(std::string file){
 
     //if OPCODE == "START"
     if (opcode == "START") {
+
         //write listing line
-        listing << line << std::endl;
+        listing << lines[0] << std::endl;
         //read next input line
-        getline(intFile,line);
+        currentLine += 1;
 
         start = tokens[opcodeLoc + 1];
         
         if (start.length() < 6) {
             start.insert(0, 6 - start.length(), '0');
         }
+
+        LOCCTR = stoi(start);
     }
 
+    //length is last in file
+    std::string length = lines.back();
+    lines.pop_back();
+
     //write Header record to object program
-    objectProgram << "H" << "BASIC" << " " << start << "LENGTHINBYTES" << std::endl; //TODO: Any file name
+    objectProgram << "H" << "BASIC" << " " << start << length << std::endl;
 
     //initialize first Text record
+    objectProgram << "T" << start;
+    int currentLength = 0x00;
+
     //while OPCODE != "END"
-    while (getline(intFile,line)) {
+    for (int k = currentLine; k < lines.size(); k++) {
 
         int operandAddress;
 
         token = "";
         tokens.clear();
-        std::istringstream iss(line);
+        std::istringstream iss(lines[k]);
 
         //get tokens
         while (iss >> token) {
@@ -323,8 +339,9 @@ bool scixeAssembler::passTwo(std::string file){
         }
 
         //object code
-        int objectCode;
+        int objectCode = 0x00;
         int objectCodeSize = 6; //6 half bytes
+        bool hasObjectCode = true;
 
         //if this is not a comment line
         if (tokens[0] != ".") {
@@ -473,10 +490,11 @@ bool scixeAssembler::passTwo(std::string file){
                 }
 
                 //assemble the object code instruction
-
                 if (format == FORMAT_1) {
                     objectCode = code;
                     objectCodeSize = 2;
+                    LOCCTR += 8;
+                    addressLength = 8;
                 }
                 else if (format == FORMAT_2) {
                     objectCodeSize = 4;
@@ -485,9 +503,13 @@ bool scixeAssembler::passTwo(std::string file){
                     objectCode += r1;
                     objectCode <<= 4;
                     objectCode += r2;
+                    LOCCTR += 16;
+                    addressLength = 16;
                 }
                 else if (format == FORMAT_3_4) {
                     objectCodeSize = 6;
+                    LOCCTR += 24;
+                    addressLength = 24;
                     objectCode = code;
                     //cut last two
                     objectCode >>= 2;
@@ -505,6 +527,8 @@ bool scixeAssembler::passTwo(std::string file){
                     //if e == 1
                     if (e == 1) {
                         objectCodeSize = 8;
+                        LOCCTR += 32;
+                        addressLength = 32;
                         //disp = TA is Target address
                         disp = operandAddress;
                         //extend by 8 bits
@@ -514,7 +538,7 @@ bool scixeAssembler::passTwo(std::string file){
                         //non-extended
                         //always start with PC-relative
                         //disp = TA - PC
-                        int pc = operandAddress + 3;
+                        int pc = LOCCTR + 3;
                         disp = operandAddress - pc;
                         //if not between -2048 <= disp <= 2047
                         if (disp > 2047 || disp < -2048) {
@@ -549,27 +573,56 @@ bool scixeAssembler::passTwo(std::string file){
                 } else if (std::isdigit(tokens[opcodeLoc + 1][0])){
                     //number
                 }
+                LOCCTR += 3;
+                addressLength = 3;
+            } else {
+                hasObjectCode = false;
             }
             //if object code will not fit into the current Text record
+            if (currentLength == 0x00) {
+                currentLength = addressLength;
+                objectProgram << "^" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
+            }
+            else if (currentLength != addressLength) {
                 //write Text record to object program
+                objectProgram << std::endl;
                 //initialize new Text record
+                objectProgram << "T";
+                objectProgram << "^" << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
+                objectProgram << "^" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
+            }
+                
             //add object code to Text record
+            objectProgram << "^" << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << objectCode;
+
+            currentLength = addressLength;
         }
         //write listing line (address, label, opcode, operand, object code)
-        listing << "ADDR ";
-        for (int i = 0; i < tokens.size(); i++) {
-            listing << tokens[i] << " ";
+        listing << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR << " ";
+
+        if (tokens.size() == 2) {
+            tokens.insert(tokens.begin(), " ");
         }
 
-        //convert byte to num
-        std::stringstream humanReadableObjCode;
-        humanReadableObjCode << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
-        listing << humanReadableObjCode.str() << std::endl;
+        for (int i = 0; i < tokens.size(); i++) {
+            listing << std::left << std::setw(9) << std::setfill(' ') << tokens[i] << " ";
+        }
+
+        if (hasObjectCode) {
+            //convert byte to num
+            std::stringstream humanReadableObjCode;
+            humanReadableObjCode << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
+            listing << humanReadableObjCode.str() << std::endl;
+        } else {
+            listing << std::endl;
+        }
 
         //read next input line
     }
     //write last Text record to object program
+    objectProgram << std::endl;
     //write End record to object program
+    objectProgram << "E" << start << std::endl;
     //write last listing line
 
     listing.close();
