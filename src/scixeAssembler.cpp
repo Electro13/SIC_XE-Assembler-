@@ -324,11 +324,18 @@ bool scixeAssembler::passTwo(std::string file){
 
         //if this is not a comment line
         if (tokens[0] != ".") {
+
+            //current opcode info
+            scixeAsm_instructionFormats format;
+            int code;
+
             //search OPTAB for OPCODE
             bool found = false;
             for (int i = 0; i < sizeof(opTab) / sizeof(opTab[0]); i++) {
                 if (opTab[i].mnemonic == opcode) {
                     found = true;
+                    format = opTab[i].format;
+                    code = opTab[i].code;
                 }
             }
 
@@ -395,7 +402,17 @@ bool scixeAssembler::passTwo(std::string file){
 
             //assemble the object code instruction
             std::cout << opcode << " " << operandAddress << std::endl;
-            objectCode = 0x05;
+
+            if (format == FORMAT_1) {
+                objectCode = code;
+            }
+
+
+
+
+
+
+
 
             //else if OPCODE == "BTYE" or "WORD"
             } else if (opcode == "BYTE" || opcode == "WORD") {
