@@ -2,6 +2,7 @@
 #include <vector>
 #include <iostream>
 #include <sstream>
+#include <iomanip>
 
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
@@ -301,7 +302,6 @@ bool scixeAssembler::passTwo(std::string file){
     //while OPCODE != "END"
     while (getline(intFile,line)) {
 
-        unsigned char objectCode;
         int operandAddress;
 
         token = "";
@@ -322,12 +322,16 @@ bool scixeAssembler::passTwo(std::string file){
             opcodeLoc = 1;
         }
 
+        //object code
+        int objectCode;
+        int objectCodeSize = 6; //6 half bytes
+
         //if this is not a comment line
         if (tokens[0] != ".") {
 
             //current opcode info
             scixeAsm_instructionFormats format;
-            int code;
+            int code = 0;
 
             //search OPTAB for OPCODE
             bool found = false;
@@ -341,7 +345,20 @@ bool scixeAssembler::passTwo(std::string file){
 
             //if opcode found
             if (found) {
+
                 //if there is a symbol in OPERAND field
+                //format 3/4
+                int n = 1;
+                int i = 1;
+                int x = 0;
+                int e = 0;
+
+                //registers
+                int r1 = 0;
+                int r2 = 0;
+
+                //check for extended
+
                 int symbolLoc = opcodeLoc + 1;
                 std::string symbol = tokens[symbolLoc];
 
@@ -362,13 +379,68 @@ bool scixeAssembler::passTwo(std::string file){
                     if (csv[0] == "A" || csv[0] == "X" || csv[0] == "L" || csv[0] == "PC" || csv[0] == "SW" || csv[0] == "B" || csv[0] == "S" || csv[0] == "F" || csv[0] == "T") {
                         //register
                         isSymbol = false;
+
+                        //register 1 code
+                        if (csv[0] == "A") {
+                            r1 = 0;
+                        } else if (csv[0] == "X") {
+                            r1 = 1;
+                        } else if (csv[0] == "L") {
+                            r1 = 2;
+                        } else if (csv[0] == "PC") {
+                            r1 = 8;
+                        } else if (csv[0] == "SW") {
+                            r1 = 9;
+                        } else if (csv[0] == "B") {
+                            r1 = 3;
+                        } else if (csv[0] == "S") {
+                            r1 = 4;
+                        } else if (csv[0] == "T") {
+                            r1 = 5;
+                        } else if (csv[0] == "F") {
+                            r1 = 6;
+                        }
+
+                        //register 2 code
+                        if (csv[0] == "A") {
+                            r2 = 0;
+                        } else if (csv[0] == "X") {
+                            r2 = 1;
+                        } else if (csv[0] == "L") {
+                            r2 = 2;
+                        } else if (csv[0] == "PC") {
+                            r2 = 8;
+                        } else if (csv[0] == "SW") {
+                            r2 = 9;
+                        } else if (csv[0] == "B") {
+                            r2 = 3;
+                        } else if (csv[0] == "S") {
+                            r2 = 4;
+                        } else if (csv[0] == "T") {
+                            r2 = 5;
+                        } else if (csv[0] == "F") {
+                            r2 = 6;
+                        }
                     } else {
                         symbol = csv[0];
+
+                        if (csv[1] == "X") {
+                            x = 1;
+                        }
                     }
                 }
 
                 if (tokens[symbolLoc][0] == '#' || tokens[symbolLoc][0] == '@' || std::isdigit(tokens[symbolLoc][0])) {
                     isSymbol = false;
+
+                    if (tokens[symbolLoc][0] == '#') {
+                        n = 0;
+                        i = 1;
+                    }
+                    else if (tokens[symbolLoc][0] == '@') {
+                        n = 1;
+                        i = 0;
+                    }
                 }
 
                 if (isSymbol) {
@@ -400,19 +472,71 @@ bool scixeAssembler::passTwo(std::string file){
                     operandAddress = 0x00;
                 }
 
-            //assemble the object code instruction
-            std::cout << opcode << " " << operandAddress << std::endl;
+                //assemble the object code instruction
 
-            if (format == FORMAT_1) {
-                objectCode = code;
-            }
+                if (format == FORMAT_1) {
+                    objectCode = code;
+                    objectCodeSize = 2;
+                }
+                else if (format == FORMAT_2) {
+                    objectCodeSize = 4;
+                    objectCode = code;
+                    objectCode <<= 4;
+                    objectCode += r1;
+                    objectCode <<= 4;
+                    objectCode += r2;
+                }
+                else if (format == FORMAT_3_4) {
+                    objectCodeSize = 6;
+                    objectCode = code;
+                    //cut last two
+                    objectCode >>= 2;
+                    //n i x b p e
+                    int b = 0;
+                    int p = 1;
+                    objectCode <<= 1;
+                    objectCode += n;
+                    objectCode <<= 1;
+                    objectCode += i;
+                    objectCode <<= 1;
+                    objectCode += x;
 
+                    int disp;
+                    //if e == 1
+                    if (e == 1) {
+                        objectCodeSize = 8;
+                        //disp = TA is Target address
+                        disp = operandAddress;
+                        //extend by 8 bits
+                        objectCode <<= 20;
+                        objectCode += disp;
+                    } else {
+                        //non-extended
+                        //always start with PC-relative
+                        //disp = TA - PC
+                        int pc = operandAddress + 3;
+                        disp = operandAddress - pc;
+                        //if not between -2048 <= disp <= 2047
+                        if (disp > 2047 || disp < -2048) {
+                            //move to base relative
+                            //disp = TA - B
+                            int base = 0;
+                            disp = operandAddress - base;
 
+                            b = 1;
+                            p = 0;
+                        }
 
-
-
-
-
+                        objectCode <<= 1;
+                        objectCode += b;
+                        objectCode <<= 1;
+                        objectCode += p;
+                        objectCode <<= 1;
+                        objectCode += e;
+                        objectCode <<= 12;
+                        objectCode += disp;
+                    }
+                }
 
             //else if OPCODE == "BTYE" or "WORD"
             } else if (opcode == "BYTE" || opcode == "WORD") {
@@ -438,9 +562,9 @@ bool scixeAssembler::passTwo(std::string file){
         }
 
         //convert byte to num
-        char humanReadableObjCode[9];
-        sprintf(humanReadableObjCode, "%06X", objectCode);
-        listing << humanReadableObjCode << std::endl;
+        std::stringstream humanReadableObjCode;
+        humanReadableObjCode << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
+        listing << humanReadableObjCode.str() << std::endl;
 
         //read next input line
     }
