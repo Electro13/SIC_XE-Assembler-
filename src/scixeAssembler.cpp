@@ -85,7 +85,6 @@ bool scixeAssembler::assembleFile(std::string file){
     bool err = passTwo(intFile);
 
     std::cout << "Pass 2 Completed" << std::endl;
-    scanf("dummy");
 
     return err;
 
@@ -333,15 +332,48 @@ bool scixeAssembler::passTwo(std::string file){
             //if found
             if (found) {
                 //if there is a symbol in OPERAND field
-                
+                int symbolLoc = opcodeLoc + 1;
+                std::string symbol = tokens[symbolLoc];
+
+                bool isSymbol = true;
+
+                if (tokens[symbolLoc].find(',') != std::string::npos) {
+                    //has a comma
+                    //split on comma
+                    std::vector<std::string> csv;
+                    std::stringstream ss(tokens[symbolLoc]);
+                    std::string value;
+
+                    while (std::getline(ss,value,',')) {
+                        csv.push_back(value);
+                    }
+
+                    //make sure it is not registers
+                    if (csv[0] == "A" || csv[0] == "X" || csv[0] == "L" || csv[0] == "PC" || csv[0] == "SW" || csv[0] == "B" || csv[0] == "S" || csv[0] == "F" || csv[0] == "T") {
+                        //register
+                        isSymbol = false;
+                    } else {
+                        symbol = csv[0];
+                    }
+                }
+
+                if (tokens[symbolLoc][0] == '#' || tokens[symbolLoc][0] == '@' || std::isdigit(tokens[symbolLoc][0])) {
+                    isSymbol = false;
+                }
+
+                if (isSymbol) {
+                    std::cout << "Is symbol: " << symbol << std::endl;
                     //search SYMTAB for OPERAND
-                    //if found
-                        //store symbol value as operand address
-                    //else
-                        //store 0 as operand address
-                        //set error flag (undefined symbol)
+                        //if found
+                            //store symbol value as operand address
+                        //else
+                            //store 0 as operand address
+                            //set error flag (undefined symbol)
+                } else {
+                    std::cout << "Not a symbol: " << symbol << std::endl;
                 //else
                     //store 0 as operand address
+                }  
                 //assemble the object code instruction
 
             //else if OPCODE == "BTYE" or "WORD"
