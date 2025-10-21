@@ -301,6 +301,9 @@ bool scixeAssembler::passTwo(std::string file){
     //while OPCODE != "END"
     while (getline(intFile,line)) {
 
+        unsigned char objectCode;
+        int operandAddress;
+
         token = "";
         tokens.clear();
         std::istringstream iss(line);
@@ -329,7 +332,7 @@ bool scixeAssembler::passTwo(std::string file){
                 }
             }
 
-            //if found
+            //if opcode found
             if (found) {
                 //if there is a symbol in OPERAND field
                 int symbolLoc = opcodeLoc + 1;
@@ -362,30 +365,66 @@ bool scixeAssembler::passTwo(std::string file){
                 }
 
                 if (isSymbol) {
-                    std::cout << "Is symbol: " << symbol << std::endl;
                     //search SYMTAB for OPERAND
+                    bool found = false;
+                    int symbolIndex;
+                    for (int i = 0; i < symTab.size(); i++) {
+                        if (symTab[i].symbol == symbol) {
+                            found = true;
+                            symbolIndex = i;
+                        }
+                    }
+
+                    if (found) {
                         //if found
-                            //store symbol value as operand address
-                        //else
-                            //store 0 as operand address
-                            //set error flag (undefined symbol)
+                        //store symbol value as operand address
+                        operandAddress = symTab[symbolIndex].locctr;
+                    
+                    } else {
+                    //else
+                        //store 0 as operand address
+                        operandAddress = 0x00;
+                        //set error flag (undefined symbol)
+                        return 1;
+                    }
                 } else {
-                    std::cout << "Not a symbol: " << symbol << std::endl;
                 //else
                     //store 0 as operand address
-                }  
-                //assemble the object code instruction
+                    operandAddress = 0x00;
+                }
+
+            //assemble the object code instruction
+            std::cout << opcode << " " << operandAddress << std::endl;
+            objectCode = 0x05;
 
             //else if OPCODE == "BTYE" or "WORD"
             } else if (opcode == "BYTE" || opcode == "WORD") {
                 //convert constant to object code
+                //C'',X'', or number
+                if (tokens[opcodeLoc + 1][0] == 'X') {
+                    //convert to hex
+                } else if (tokens[opcodeLoc + 1][0] == 'C') {
+                    //convert characters
+                } else if (std::isdigit(tokens[opcodeLoc + 1][0])){
+                    //number
+                }
             }
             //if object code will not fit into the current Text record
                 //write Text record to object program
                 //initialize new Text record
             //add object code to Text record
         }
-        //write listing line
+        //write listing line (address, label, opcode, operand, object code)
+        listing << "ADDR ";
+        for (int i = 0; i < tokens.size(); i++) {
+            listing << tokens[i] << " ";
+        }
+
+        //convert byte to num
+        char humanReadableObjCode[9];
+        sprintf(humanReadableObjCode, "%06X", objectCode);
+        listing << humanReadableObjCode << std::endl;
+
         //read next input line
     }
     //write last Text record to object program
