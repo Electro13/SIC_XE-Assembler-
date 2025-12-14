@@ -3,6 +3,8 @@
 #include <iostream>
 #include <sstream>
 #include <iomanip>
+#include <cstdio>
+#include <cstring>
 
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
@@ -72,6 +74,8 @@ const scixeAsm_opCode opTab[] = {
 
 bool scixeAssembler::assembleFile(std::string file){
 
+    std::cout << "Assembling " << file << std::endl;
+
     //execute pass one and return the intermediate file
     std::string intFile = passOne(file);
 
@@ -87,74 +91,72 @@ bool scixeAssembler::assembleFile(std::string file){
 
     std::cout << "Pass 2 Completed" << std::endl;
 
+    symTab.clear();
+
     return err;
 
 }
 
-std::string scixeAssembler::passOne(std::string file){
+typedef enum{
+    COMMENT,
+    WHITESPACE,
+    TOKEN,
+} passOne_pushdownStates;
 
-    //open the in-file and create the out file for pass one
-    std::ifstream inFile(FILES_PATH "assembly/" + file);
-    if(!inFile){
-        std::cerr << "ERROR: file not found" << std::endl;
-        return "";
-    }
+const int PASSONE_TOKEN_BUFFER_SIZE = 20;
+const int PASSONE_TOKEN_COUNT = 3;
 
-    std::string file1 = FILES_PATH "out/" + file.substr(0, file.find(".")) + ".txt";
-    std::ofstream outFile(file1);
+char passOne_tokens[PASSONE_TOKEN_COUNT][PASSONE_TOKEN_BUFFER_SIZE];
+passOne_pushdownStates passOne_state = WHITESPACE;
+int passOne_lineCounter = 0;
+int passOne_tokenNum = 0;
+int passOne_tokenLength = 0;
+int passOne_locctr = 0;
+int passOne_end = 0;
 
-    //parse through every line in the assembly file
-    std::string line;
-    int LOCCTR = 0;
-    while(getline(inFile, line)){
+void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
-        //string parsing to find tokens
-        std::stringstream ss(line);
-        //0 = label, 1 = opcode, 2 = operand
-        std::string tokens[3];
-        char c;
-        bool getSuccess;
-        bool commentFound = false;
+    passOne_state = WHITESPACE;
+    passOne_tokenNum = 0;
+    passOne_tokenLength = 0;
 
-        for(int i = 0; i < 3; i++){
+    if(strcmp(&passOne_tokens[1][0], "START") == 0){
+        passOne_locctr = std::stoi(&passOne_tokens[2][0]);
+        return;
+    } else if(strcmp(&passOne_tokens[1][0], "END") == 0){
+        passOne_end = 1;
+    } else if(strcmp(&passOne_tokens[1][0], "BASE") == 0){
+        
+    } else if(strcmp(&passOne_tokens[1][0], "EXTDEF") == 0){
+    
+    } else if(strcmp(&passOne_tokens[1][0], "EXTREF") == 0){
+    
+    } else if(strcmp(&passOne_tokens[1][0], "MACRO") == 0){
+    
+    } else if(strcmp(&passOne_tokens[1][0], "MEND") == 0){
+    
+    } else if(strcmp(&passOne_tokens[1][0], "RDBUFF") == 0){
 
-            while(true){
+    } else if(strcmp(&passOne_tokens[1][0], "WRBUFF") == 0){
 
-                getSuccess = (bool)ss.get(c);
+    } else if(strcmp(&passOne_tokens[1][0], "USE") == 0){
 
-                if(c == ' ' || c == '\t' || c == '\n' || !getSuccess){
-                    break;
-                }
+    } else if(strcmp(&passOne_tokens[1][0], "LTORG") == 0){
 
-                if(c == '.'){
-                    commentFound = true;
-                    break;
-                }
-                tokens[i] += c;
+    } else if(strcmp(&passOne_tokens[1][0], "EQU") == 0){
 
-            }
+    } else if(strcmp(&passOne_tokens[1][0], "UNTIL") == 0){
 
-            if(commentFound){
-                break;
-            }
+    } else if(strcmp(&passOne_tokens[1][0], "CSECT") == 0){
 
-        }
-
-        //if opcode is start, set LOCCTR to start address. if opcode is end, stop assembling
-        if(tokens[1] == "START"){
-            //TODO: Implement setting LOCCTR to start address
-            continue;
-        } else if(tokens[1] == "END"){
-            break;
-        }
-
+    } else {
         //check for data in the label field
-        if(tokens[0] != ""){
+        if(passOne_tokens[0][0] != '\0'){
             
             int index = -1;
             
             for(int i = 0; i < symTab.size(); i++){
-                if(tokens[0] == symTab[i].symbol){
+                if(strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
                     index = i;
                     break;
                 }
@@ -162,41 +164,40 @@ std::string scixeAssembler::passOne(std::string file){
 
             //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
             if(index == -1){
-                symTab.push_back({tokens[0], LOCCTR});
+                symTab.push_back({passOne_tokens[0], passOne_locctr});
             } else {
-                file1 = "";
-                std::cerr << "ERROR: duplicate symbol!" << std::endl;
-                break;
+                std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
+                passOne_end = 2;
+                return;
             }
         }
 
         //check for data in the opcode field
-        if(tokens[1] != ""){
+        if(passOne_tokens[1][0] != '\0'){
 
             //check for extended format
-            bool extended = false;
+            int extended = 0;
 
-            if(tokens[1][0] == '+'){
-                extended = true;
-                tokens[1].erase(0, 1);
+            if(passOne_tokens[1][0] == '+'){
+                extended = 1;
             }
 
             //find length for psudo-codes
-            if(tokens[1] == "WORD"){
-                LOCCTR += 3;
-            } else if(tokens[1] == "RESW"){
-                LOCCTR += 3 * std::stoi(tokens[2]);
-            } else if(tokens[1] == "RESB"){
-                LOCCTR += std::stoi(tokens[2]);
-            } else if(tokens[1] == "BYTE"){
-                //TODO: add length of constant to LOCCTR
+            if(strcmp(&passOne_tokens[1][0], "WORD") == 0){
+                passOne_locctr += 3;
+            } else if(strcmp(&passOne_tokens[1][0], "RESW") == 0){
+                passOne_locctr += 3 * std::stoi(passOne_tokens[2]);
+            } else if(strcmp(&passOne_tokens[1][0], "RESB") == 0){
+                passOne_locctr += std::stoi(passOne_tokens[2]);
+            } else if(strcmp(&passOne_tokens[1][0], "BYTE") == 0){
+                passOne_locctr++;
             } else {
 
                 //find the optab entry for the opcode
                 int index = -1;
 
                 for(int i = 0; i < sizeof(opTab)/sizeof(scixeAsm_opCode); i++){
-                    if(tokens[1] == opTab[i].mnemonic){
+                    if(strcmp(&passOne_tokens[1][extended], opTab[i].mnemonic.c_str()) == 0){
                         index = i;
                         break;
                     }
@@ -206,39 +207,156 @@ std::string scixeAssembler::passOne(std::string file){
                 if(index > -1){
                     if(opTab[index].format == FORMAT_3_4){
                         if(extended){
-                            LOCCTR += 4;
+                            passOne_locctr += 4;
                         } else {
-                            LOCCTR += 3;
+                            passOne_locctr += 3;
                         }
                     } else {
-                        LOCCTR += opTab[index].format;
+                        passOne_locctr += opTab[index].format;
                     }
                 } else {
-                    file1 = "";
-                    std::cerr << "ERROR: mnemonic not found" << std::endl;
-                    break;
+                    std::cerr << "ERROR: mnemonic " << &passOne_tokens[1][0] << " not found" << std::endl;
+                    passOne_end = 2;
+                    return;
                 }
 
             }
         }
-
-        //write tokens to file seperated with spaces
-        for(int i = 0; i < 3; i++){
-            outFile << tokens[i] << " ";
-        }
-        outFile << std::endl;
-
     }
 
-    //record program length 
-    outFile << std::to_string(LOCCTR) << std::endl;
+    //write tokens to file seperated with spaces
+    int emptyCount = 0;
+
+    for(int i = 0; i < PASSONE_TOKEN_COUNT; i++){
+        if(passOne_tokens[i][0] == '\0'){
+            emptyCount++;
+        } else {
+            fprintf(outfile, "%s ", &passOne_tokens[i][0]);
+        }
+        passOne_tokens[i][0] = '\0';
+    }
+
+    if(emptyCount < PASSONE_TOKEN_COUNT) fprintf(outfile, "\n");
+}
+
+std::string scixeAssembler::passOne(std::string file){
+    passOne_locctr = 0;
+
+    //open file to read from
+    FILE* inFile = fopen((FILES_PATH "assembly/" + file).c_str(), "r");
+    if(inFile == NULL){
+        std::cerr << "ERROR: assembly file " << file << " not found" << std::endl;
+        return "";
+    }
+
+    //open file to read into
+    std::string outFileLocation = FILES_PATH "out/" + file.substr(0, file.find(".")) + ".txt";
+    FILE* outFile = fopen(outFileLocation.c_str(), "w");
+    if(outFile == NULL){
+        std::cerr << "ERROR: pass one output file for " << file << " could not be created" << std::endl;
+        fclose(inFile);
+        return "";
+    }
+
+    char nextChar;
+
+    while((nextChar = fgetc(inFile)) != EOF && passOne_end == 0){
+        switch(passOne_state){
+
+            //if we are reading a comment, check for the new line character, otherwise do nothing.
+            case COMMENT:
+
+                if(nextChar == '\n'){
+
+                    passOne_EndLineFunc(outFile);
+
+                }
+
+            break;
+            
+            //if we are reading a token, read in every token of that character unless its whitespace, a new line, or a hash symbol.
+            case TOKEN:
+
+                if(nextChar >= '!' && nextChar <= 'z'){
+
+                    if(nextChar == '.'){
+
+                        passOne_tokens[passOne_tokenNum][passOne_tokenLength] = '\0';
+                        passOne_state = COMMENT;
+
+                    } else {
+
+                        passOne_tokens[passOne_tokenNum][passOne_tokenLength++] = nextChar;
+
+                    }
+
+                } else if(nextChar == '\n'){
+
+                    passOne_tokens[passOne_tokenNum][passOne_tokenLength] = '\0';
+                    passOne_EndLineFunc(outFile);
+
+                } else {
+
+                    passOne_tokens[passOne_tokenNum][passOne_tokenLength] = '\0';
+                    passOne_tokenNum++;
+                    passOne_tokenLength = 0;
+                    passOne_state = WHITESPACE;
+
+                }
+
+            break;
+
+            //if we are reading whitespace, continue disregarding whitespace until we get to something that isn't whitespace.
+            case WHITESPACE:
+
+                if(nextChar >= '!' && nextChar <= 'z'){
+
+                    if(nextChar == '.'){
+
+                        passOne_state = COMMENT;
+
+                    } else {
+                        
+                        passOne_state = TOKEN;
+                        passOne_tokens[passOne_tokenNum][passOne_tokenLength++] = nextChar;
+
+                    }
+
+                } else if(nextChar == '\n'){
+
+                    passOne_EndLineFunc(outFile);
+
+                } else if(nextChar == '\t'){
+
+                    passOne_tokenNum++;
+
+                }
+
+            break;
+
+        }
+
+        passOne_lineCounter++;
+    
+    }
+
+    if(passOne_end == 0) passOne_EndLineFunc(outFile);
+
+    passOne_lineCounter = 0;
+    passOne_end = 0;
+
+    if(passOne_end == 2){
+        fclose(inFile);
+        fclose(outFile);
+        return "";
+    }
 
     //close files
-    outFile.close();
-    inFile.close();
+    fclose(outFile);
+    fclose(inFile);
 
     //return outfile name
-    return file1;
+    return outFileLocation;
 
 }
 
