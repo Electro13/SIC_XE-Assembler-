@@ -83,7 +83,7 @@ bool scixeAssembler::assembleFile(std::string file){
     }
 
     //execute pass two and return its error value
-    bool err = passTwo(intFile);
+    bool err = passTwo(intFile, file);
 
     std::cout << "Pass 2 Completed" << std::endl;
 
@@ -242,7 +242,7 @@ std::string scixeAssembler::passOne(std::string file){
 
 }
 
-bool scixeAssembler::passTwo(std::string file){
+bool scixeAssembler::passTwo(std::string file, std::string filename){
 
     int LOCCTR = 0;
     int addressLength = 0;
@@ -254,8 +254,13 @@ bool scixeAssembler::passTwo(std::string file){
     }
 
     //output files
-    std::ofstream listing(FILES_PATH "out/listing.txt");
-    std::ofstream objectProgram(FILES_PATH "out/object-program.txt");
+    std::cout << "FILE" << filename << std::endl;
+
+    std::string listingPath = "out/" + filename + "listing.txt";
+    std::string objectProgramPath = "out/" + filename + "object-program.txt";
+
+    std::ofstream listing(FILES_PATH + listingPath);
+    std::ofstream objectProgram(FILES_PATH + objectProgramPath);
 
     std::string line;
     std::vector<std::string> lines;
