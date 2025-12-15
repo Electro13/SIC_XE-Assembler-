@@ -29,6 +29,13 @@ struct scixeAsm_symbol {
     int locctr; 
 };
 
+struct scixeAsm_literal {
+    std::string name; //ex. =X'0A'
+    int value; //ex. 0A (as int)
+    int length; //in bytes
+    int address; //assigned at end of file or LTORG
+};
+
 //assembler class
 class scixeAssembler {
 public:
@@ -47,6 +54,9 @@ private:
 
     //symbol table
     static std::vector<scixeAsm_symbol> symTab;
+
+    //literal table
+    static std::vector<scixeAsm_literal> litTab;
 
 };
 
