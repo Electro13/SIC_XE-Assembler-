@@ -838,11 +838,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             int pc = currentAddress + 3;
                             disp = operandAddress - pc;
 
-                            std::cout << "Opcode: " << opcode 
-                                    << " TA: " << std::hex << operandAddress 
-                                    << " PC: " << pc 
-                                    << " Disp: " << disp << std::endl;
-
                             //if not between -2048 <= disp <= 2047
                             if (disp > 2047 || disp < -2048) {
                                 //move to base relative
