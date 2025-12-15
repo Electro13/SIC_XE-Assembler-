@@ -40,6 +40,7 @@ private:
 
     //pass one of the assembler. takes the name of the assembly file and returns the name of the intermediate file.
     static std::string passOne(std::string file);
+    static void passOne_EndLineFunc(FILE* outfile);
 
     //pass two of the assembler. takes the name of the intermediate file and returns whether the program ran successfully or not.
     static bool passTwo(std::string file, std::string filename);
