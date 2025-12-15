@@ -731,7 +731,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             //store 0 as operand address
                             operandAddress = 0x00;
                             //set error flag (undefined symbol)
-                            std::cout << "Undefined op symbol: " << tokens[opcodeLoc] << " " << symbol << std::endl;
+                            std::cout << "Undefined symbol: " << symbol << " in line: " << tokens[opcodeLoc] << " " << symbol << std::endl;
                             return 1;
                         }
                     }
