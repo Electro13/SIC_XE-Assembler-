@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
 
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
@@ -190,7 +191,18 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
             } else if(strcmp(&passOne_tokens[1][0], "RESB") == 0){
                 passOne_locctr += std::stoi(passOne_tokens[2]);
             } else if(strcmp(&passOne_tokens[1][0], "BYTE") == 0){
-                passOne_locctr++;
+                //passOne_locctr++;
+
+                // Nick here, putting this in as a quick fix, feel free to change
+                std::string byteCalculation(passOne_tokens[2]);
+
+                int bytes = byteCalculation.length() - 3;
+
+                if (byteCalculation[0] == 'X') {
+                    bytes = bytes / 2;
+                }
+
+                passOne_locctr += bytes;
             } else {
 
                 //find the optab entry for the opcode
@@ -365,6 +377,9 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     int LOCCTR = 0;
     int addressLength = 0;
 
+    //for base relative
+    int baseRegister = 0;
+
     std::ifstream intFile(file);
     if(!intFile){
         std::cerr << "ERROR: file not found" << std::endl;
@@ -426,11 +441,16 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     }
 
     //length is last in file
-    std::string length = lines.back();
+    std::string length = "LENGTH";
     lines.pop_back();
 
     //write Header record to object program
-    objectProgram << "H" << "BASIC" << " " << start << length << std::endl;
+    std::string headerFileName = filename;
+    headerFileName.resize(headerFileName.length() - 4);
+    
+    std::transform(headerFileName.begin(), headerFileName.end(), headerFileName.begin(), ::toupper);
+
+    objectProgram << "H" << headerFileName << " " << start << length << std::endl;
 
     //initialize first Text record
     objectProgram << "T" << start;
@@ -471,6 +491,19 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         bool hasObjectCode = true;
 
         int currentAddress = LOCCTR;
+
+        //check for base relative
+        if (opcode == "BASE") {
+            hasObjectCode = false;
+
+            std::string baseSymbol = tokens[opcodeLoc + 1];
+            for (int l = 0; l < symTab.size(); l++) {
+                if (symTab[l].symbol == baseSymbol) {
+                    baseRegister = symTab[l].locctr;
+                    break;
+                }
+            }
+        }
 
         //if this is not a comment line
         if (tokens[0] != ".") {
@@ -739,7 +772,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 } else {
                     //no symbol here
                 }
-                
 
                 //assemble the object code instruction
                 if (format == FORMAT_1) {
@@ -805,12 +837,17 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             //disp = TA - PC
                             int pc = currentAddress + 3;
                             disp = operandAddress - pc;
+
+                            std::cout << "Opcode: " << opcode 
+                                    << " TA: " << std::hex << operandAddress 
+                                    << " PC: " << pc 
+                                    << " Disp: " << disp << std::endl;
+
                             //if not between -2048 <= disp <= 2047
                             if (disp > 2047 || disp < -2048) {
                                 //move to base relative
                                 //disp = TA - B
-                                int base = 0;
-                                disp = operandAddress - base;
+                                disp = operandAddress - baseRegister;
 
                                 b = 1;
                                 p = 0;
@@ -879,7 +916,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             
             } else if (opcode == "RESB") {
                 hasObjectCode = false;
-                LOCCTR += 3 * std::stoi(tokens[opcodeLoc + 1]); //1 byte
+                LOCCTR += std::stoi(tokens[opcodeLoc + 1]); //1 byte
 
             } else {
                 hasObjectCode = false;
@@ -887,19 +924,19 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             //if object code will not fit into the current Text record
             if (currentLength == 0x00) {
                 currentLength = addressLength;
-                objectProgram << "^" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
+                objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
             }
             else if (currentLength != addressLength) {
                 //write Text record to object program
                 objectProgram << std::endl;
                 //initialize new Text record
                 objectProgram << "T";
-                objectProgram << "^" << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
-                objectProgram << "^" << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
+                objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
+                objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << addressLength;
             }
                 
             //add object code to Text record
-            objectProgram << "^" << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << objectCode;
+            objectProgram << std::setw(objectCodeSize) << std::setfill('0') << std::hex << std::uppercase << objectCode;
 
             currentLength = addressLength;
         }
