@@ -512,64 +512,126 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
                 bool isSymbol = true;
 
-                if (tokens[symbolLoc].find(',') != std::string::npos) {
-                    //has a comma
-                    //split on comma
-                    std::vector<std::string> csv;
-                    std::stringstream ss(tokens[symbolLoc]);
-                    std::string value;
-
-                    while (std::getline(ss,value,',')) {
-                        csv.push_back(value);
+                //if format 2,
+                bool isFormat2 = false;
+                for (int k = 0; k < sizeof(opTab) / sizeof(opTab[0]); k++) {
+                    if (opTab[k].mnemonic == opcode) {
+                        if (opTab[k].format == FORMAT_2) {
+                            isFormat2 = true;
+                        }
+                        break;
                     }
+                }
 
-                    //make sure it is not registers
-                    if (csv[0] == "A" || csv[0] == "X" || csv[0] == "L" || csv[0] == "PC" || csv[0] == "SW" || csv[0] == "B" || csv[0] == "S" || csv[0] == "F" || csv[0] == "T") {
-                        //register
+                //if (tokens[symbolLoc].find(',') != std::string::npos) {
+                if (isFormat2) {
+                    
+                    //if a comma
+                    if(tokens[symbolLoc].find(',') != std::string::npos) {
+                        //has a comma
+                        //split on comma
+                        std::vector<std::string> csv;
+                        std::stringstream ss(tokens[symbolLoc]);
+                        std::string value;
+
+                        while (std::getline(ss,value,',')) {
+                            csv.push_back(value);
+                        }
+
+                        //make sure it is not registers
+                        if (csv[0] == "A" || csv[0] == "X" || csv[0] == "L" || csv[0] == "PC" || csv[0] == "SW" || csv[0] == "B" || csv[0] == "S" || csv[0] == "F" || csv[0] == "T") {
+                            //register
+                            isSymbol = false;
+
+                            //register 1 code
+                            if (csv[0] == "A") {
+                                r1 = 0;
+                            } else if (csv[0] == "X") {
+                                r1 = 1;
+                            } else if (csv[0] == "L") {
+                                r1 = 2;
+                            } else if (csv[0] == "PC") {
+                                r1 = 8;
+                            } else if (csv[0] == "SW") {
+                                r1 = 9;
+                            } else if (csv[0] == "B") {
+                                r1 = 3;
+                            } else if (csv[0] == "S") {
+                                r1 = 4;
+                            } else if (csv[0] == "T") {
+                                r1 = 5;
+                            } else if (csv[0] == "F") {
+                                r1 = 6;
+                            }
+
+                            //register 2 code
+                            if (csv[1] == "A") {
+                                r2 = 0;
+                            } else if (csv[1] == "X") {
+                                r2 = 1;
+                            } else if (csv[1] == "L") {
+                                r2 = 2;
+                            } else if (csv[1] == "PC") {
+                                r2 = 8;
+                            } else if (csv[1] == "SW") {
+                                r2 = 9;
+                            } else if (csv[1] == "B") {
+                                r2 = 3;
+                            } else if (csv[1] == "S") {
+                                r2 = 4;
+                            } else if (csv[1] == "T") {
+                                r2 = 5;
+                            } else if (csv[1] == "F") {
+                                r2 = 6;
+                            }
+                        }
+
+                    } else {
+                        //no comma,
+                        //only 1 register
+
                         isSymbol = false;
 
-                        //register 1 code
-                        if (csv[0] == "A") {
+                        std::string value = tokens[symbolLoc];
+
+                        if (value == "A") {
                             r1 = 0;
-                        } else if (csv[0] == "X") {
+                        } else if (value == "X") {
                             r1 = 1;
-                        } else if (csv[0] == "L") {
+                        } else if (value == "L") {
                             r1 = 2;
-                        } else if (csv[0] == "PC") {
+                        } else if (value == "PC") {
                             r1 = 8;
-                        } else if (csv[0] == "SW") {
+                        } else if (value == "SW") {
                             r1 = 9;
-                        } else if (csv[0] == "B") {
+                        } else if (value == "B") {
                             r1 = 3;
-                        } else if (csv[0] == "S") {
+                        } else if (value == "S") {
                             r1 = 4;
-                        } else if (csv[0] == "T") {
+                        } else if (value == "T") {
                             r1 = 5;
-                        } else if (csv[0] == "F") {
+                        } else if (value == "F") {
                             r1 = 6;
                         }
 
-                        //register 2 code
-                        if (csv[1] == "A") {
-                            r2 = 0;
-                        } else if (csv[1] == "X") {
-                            r2 = 1;
-                        } else if (csv[1] == "L") {
-                            r2 = 2;
-                        } else if (csv[1] == "PC") {
-                            r2 = 8;
-                        } else if (csv[1] == "SW") {
-                            r2 = 9;
-                        } else if (csv[1] == "B") {
-                            r2 = 3;
-                        } else if (csv[1] == "S") {
-                            r2 = 4;
-                        } else if (csv[1] == "T") {
-                            r2 = 5;
-                        } else if (csv[1] == "F") {
-                            r2 = 6;
+                        r2 = 0;
+                    }
+                }
+
+                //check for index addressing
+                if (isFormat2 == false) {
+                    //if comma index addressing
+                    if(tokens[symbolLoc].find(',') != std::string::npos) {
+                        //has a comma
+                        //split on comma
+                        std::vector<std::string> csv;
+                        std::stringstream ss(tokens[symbolLoc]);
+                        std::string value;
+
+                        while (std::getline(ss,value,',')) {
+                            csv.push_back(value);
                         }
-                    } else {
+
                         symbol = csv[0];
 
                         if (csv[1] == "X") {
@@ -662,6 +724,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         //store 0 as operand address
                         operandAddress = 0x00;
                         //set error flag (undefined symbol)
+                        std::cout << "Undefined op symbol: " << tokens[opcodeLoc] << " " << symbol << std::endl;
                         return 1;
                     }
                 } else {
