@@ -10,6 +10,9 @@
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
 
+//literal table
+std::vector<scixeAsm_literal> scixeAssembler::litTab;
+
 //operation table
 const scixeAsm_opCode opTab[] = {
     {"ADD", 0x18, FORMAT_3_4,},
@@ -380,6 +383,9 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     //for base relative
     int baseRegister = 0;
 
+    //for literals (address in LitTab)
+    std::vector<int> litPool;
+
     std::ifstream intFile(file);
     if(!intFile){
         std::cerr << "ERROR: file not found" << std::endl;
@@ -686,12 +692,33 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         isSymbol = false;
 
                         bool isLitFound = false;
+                        int litIndex = 0;
                         for (int k = 0; k < litTab.size(); k++) {
                             if (tokens[symbolLoc] == litTab[k].name) {
                                 isLitFound = true;
+                                litIndex = k;
                                 operandAddress = litTab[k].address;
                                 break;
                             }
+                        }
+
+                        if (isLitFound) {
+                            //add to litPool
+                            bool isAlreadyInPool = false;
+                            for (int k = 0; k < litPool.size(); k++) {
+                                if (litPool[k] == litIndex) {
+                                    //do not add
+                                    isAlreadyInPool = true;
+                                    break;
+                                }
+                            }
+
+                            if (!isAlreadyInPool) {
+                                litPool.push_back(litIndex);
+                            }
+
+                        } else {
+                            std::cout << "Literal: " << tokens[symbolLoc] << " not found in LitTab" << std::endl;
                         }
                     
                     } else if (tokens[symbolLoc][0] == '#' || tokens[symbolLoc][0] == '@' || std::isdigit(tokens[symbolLoc][0])) {
@@ -779,7 +806,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             operandAddress = 0x00;
                             //set error flag (undefined symbol)
                             std::cout << "Undefined symbol: " << symbol << " in line: " << tokens[opcodeLoc] << " " << symbol << std::endl;
-                            return 1;
+                            //return 1;
                         }
                     }
 
@@ -927,6 +954,46 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 hasObjectCode = false;
                 LOCCTR += std::stoi(tokens[opcodeLoc + 1]); //1 byte
 
+            } else if (opcode == "LTORG") {
+                hasObjectCode = false;
+
+                //create a text record for litpool
+                int totalLength = 0;
+
+                if (litPool.empty() == false) {
+                    for (int d = 0; d < litPool.size(); d++) {
+                        //sum length
+                        totalLength += litTab[litPool[d]].length;
+                    }
+                    
+                    //write Text record to object program
+                    objectProgram << std::endl;
+                    //initialize new Text record
+                    objectProgram << "T";
+                    objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
+                    objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength;
+
+                    for (int d = 0; d < litPool.size(); d++) {
+                        objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
+
+                        //write listing lines
+                        //LOC * name value
+                        std::stringstream ss;
+                        ss << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << currentAddress + litTab[litPool[d]].length << " ";
+                        listing << ss.str();
+
+                        listing << std::left << std::setw(9) << std::setfill(' ') << "*" << " ";
+
+                        std::stringstream humanReadableObjCode;
+                        humanReadableObjCode << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
+                        listing << humanReadableObjCode.str() << std::endl;
+                    }
+                }
+
+                LOCCTR += totalLength; //bytes
+                currentLength = 0x00; //resets text record
+                litPool.clear();
+
             } else {
                 hasObjectCode = false;
             }
@@ -949,6 +1016,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
             currentLength = addressLength;
         }
+
         //write listing line (address, label, opcode, operand, object code)
         std::stringstream ss;
         ss << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << currentAddress << " ";
@@ -973,6 +1041,47 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
         //read next input line
     }
+
+    //final ltorg
+    //create a text record for litpool
+    //create a text record for litpool
+    int totalLength = 0;
+
+    if (litPool.empty() == false) {
+        for (int d = 0; d < litPool.size(); d++) {
+            //sum length
+            totalLength += litTab[litPool[d]].length;
+        }
+        
+        //write Text record to object program
+        objectProgram << std::endl;
+        //initialize new Text record
+        objectProgram << "T";
+        objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
+        objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength;
+
+        for (int d = 0; d < litPool.size(); d++) {
+            objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
+
+            //write listing lines
+            //LOC * name value
+            std::stringstream ss;
+            ss << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR + litTab[litPool[d]].length << " ";
+            listing << ss.str();
+
+            listing << std::left << std::setw(9) << std::setfill(' ') << "*" << " ";
+
+            std::stringstream humanReadableObjCode;
+            humanReadableObjCode << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
+            listing << humanReadableObjCode.str() << std::endl;
+        }
+    }
+
+    LOCCTR += totalLength; //bytes
+    currentLength = 0x00; //resets text record
+    litPool.clear();
+    //end final ltorg
+
     //write last Text record to object program
     objectProgram << std::endl;
     //write End record to object program
