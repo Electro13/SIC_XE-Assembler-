@@ -14,6 +14,9 @@ std::vector<scixeAsm_symbol> scixeAssembler::symTab;
 //literal table
 std::vector<scixeAsm_literal> scixeAssembler::litTab;
 
+//program block table
+std::vector<progBlock> scixeAssembler::progTab;
+
 //operation table
 const scixeAsm_opCode opTab[] = {
     {"ADD", 0x18, FORMAT_3_4,},
@@ -98,6 +101,7 @@ bool scixeAssembler::assembleFile(std::string file){
 
     symTab.clear();
     litTab.clear();
+    progTab.clear();
 
     return err;
 
@@ -117,10 +121,11 @@ passOne_pushdownStates passOne_state = WHITESPACE;
 int passOne_lineCounter = 0;
 int passOne_tokenNum = 0;
 int passOne_tokenLength = 0;
-int passOne_locctr = 0;
 int passOne_end = 0;
 
 int LTORG_Encounter = 0;
+
+int passOne_progBlock = 0;
 
 void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
@@ -129,10 +134,14 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     passOne_tokenLength = 0;
 
     if(strcmp(&passOne_tokens[1][0], "START") == 0){
-        passOne_locctr = std::stoi(&passOne_tokens[2][0]);
+
+        progTab[passOne_progBlock].locctr = std::stoi(&passOne_tokens[2][0]);
         return;
+
     } else if(strcmp(&passOne_tokens[1][0], "END") == 0){
+
         passOne_end = 1;
+
     } else if(strcmp(&passOne_tokens[1][0], "BASE") == 0){
         
     } else if(strcmp(&passOne_tokens[1][0], "EXTDEF") == 0){
@@ -149,12 +158,26 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
     } else if(strcmp(&passOne_tokens[1][0], "USE") == 0){
 
+        int found = 0;
+        for(int i = 0; i < progTab.size(); i++){
+            if(strcmp(&passOne_tokens[2][0], progTab[i].label.c_str()) == 0){
+                passOne_progBlock = i;
+                found = 1;
+                break;
+            }
+        }
+        if(found == 0){
+            progTab.push_back({&passOne_tokens[2][0], 0});
+        }
+
     } else if(strcmp(&passOne_tokens[1][0], "LTORG") == 0){
+
         for(int i = LTORG_Encounter; i < litTab.size(); i++){
-            litTab[i].address = passOne_locctr;
-            passOne_locctr += litTab[i].length;
+            litTab[i].address = progTab[passOne_progBlock].locctr;
+            progTab[passOne_progBlock].locctr += litTab[i].length;
         }
         LTORG_Encounter = litTab.size();
+
     } else if(strcmp(&passOne_tokens[1][0], "EQU") == 0){
 
     } else if(strcmp(&passOne_tokens[1][0], "UNTIL") == 0){
@@ -176,7 +199,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
             //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
             if(index == -1){
-                symTab.push_back({&passOne_tokens[0][0], passOne_locctr});
+                symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr});
             } else {
                 std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
                 passOne_end = 2;
@@ -196,11 +219,11 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
             //find length for psudo-codes
             if(strcmp(&passOne_tokens[1][0], "WORD") == 0){
-                passOne_locctr += 3;
+                progTab[passOne_progBlock].locctr += 3;
             } else if(strcmp(&passOne_tokens[1][0], "RESW") == 0){
-                passOne_locctr += 3 * std::stoi(passOne_tokens[2]);
+                progTab[passOne_progBlock].locctr += 3 * std::stoi(passOne_tokens[2]);
             } else if(strcmp(&passOne_tokens[1][0], "RESB") == 0){
-                passOne_locctr += std::stoi(passOne_tokens[2]);
+                progTab[passOne_progBlock].locctr += std::stoi(passOne_tokens[2]);
             } else if(strcmp(&passOne_tokens[1][0], "BYTE") == 0){
                 std::string byteCalculation(passOne_tokens[2]);
 
@@ -210,7 +233,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                     bytes = bytes / 2;
                 }
 
-                passOne_locctr += bytes;
+                progTab[passOne_progBlock].locctr += bytes;
             } else {
 
                 //find the optab entry for the opcode
@@ -227,12 +250,12 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                 if(index > -1){
                     if(opTab[index].format == FORMAT_3_4){
                         if(extended){
-                            passOne_locctr += 4;
+                            progTab[passOne_progBlock].locctr += 4;
                         } else {
-                            passOne_locctr += 3;
+                            progTab[passOne_progBlock].locctr += 3;
                         }
                     } else {
-                        passOne_locctr += opTab[index].format;
+                        progTab[passOne_progBlock].locctr += opTab[index].format;
                     }
                 } else {
                     std::cerr << "ERROR: mnemonic " << &passOne_tokens[1][0] << " not found" << std::endl;
@@ -293,7 +316,8 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 }
 
 std::string scixeAssembler::passOne(std::string file){
-    passOne_locctr = 0;
+
+    progTab.push_back({"", 0});
 
     //open file to read from
     FILE* inFile = fopen((FILES_PATH "assembly/" + file).c_str(), "r");
@@ -396,8 +420,8 @@ std::string scixeAssembler::passOne(std::string file){
     if(passOne_end == 0) passOne_EndLineFunc(outFile);
 
     for(int i = LTORG_Encounter; i < litTab.size(); i++){
-        litTab[i].address = passOne_locctr;
-        passOne_locctr += litTab[i].length;
+        litTab[i].address = progTab[passOne_progBlock].locctr;
+        progTab[passOne_progBlock].locctr += litTab[i].length;
     }
 
     passOne_lineCounter = 0;
@@ -412,6 +436,9 @@ std::string scixeAssembler::passOne(std::string file){
     //close files
     fclose(outFile);
     fclose(inFile);
+
+    LTORG_Encounter = 0;
+    passOne_progBlock = 0;
 
     //return outfile name
     return outFileLocation;

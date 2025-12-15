@@ -23,12 +23,20 @@ struct scixeAsm_opCode {
     scixeAsm_instructionFormats format;
 };
 
+//program block information
+struct progBlock {
+    std::string label;
+    int locctr;
+};
+
 //symbol information
 struct scixeAsm_symbol {
     std::string symbol;
-    int locctr; 
+    int locctr;
+    int progBlock;
 };
 
+//literal information
 struct scixeAsm_literal {
     std::string name; //ex. =X'0A'
     int value; //ex. 0A (as int)
@@ -57,6 +65,9 @@ private:
 
     //literal table
     static std::vector<scixeAsm_literal> litTab;
+
+    //program block table
+    static std::vector<progBlock> progTab;
 
 };
 
