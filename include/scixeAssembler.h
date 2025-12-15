@@ -43,7 +43,7 @@ private:
     static void passOne_EndLineFunc(FILE* outfile);
 
     //pass two of the assembler. takes the name of the intermediate file and returns whether the program ran successfully or not.
-    static bool passTwo(std::string file);
+    static bool passTwo(std::string file, std::string filename);
 
     //symbol table
     static std::vector<scixeAsm_symbol> symTab;
