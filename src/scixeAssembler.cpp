@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <cmath>
 
 //symbol table
 std::vector<scixeAsm_symbol> scixeAssembler::symTab;
@@ -96,6 +97,7 @@ bool scixeAssembler::assembleFile(std::string file){
     std::cout << "Pass 2 Completed" << std::endl;
 
     symTab.clear();
+    litTab.clear();
 
     return err;
 
@@ -117,6 +119,8 @@ int passOne_tokenNum = 0;
 int passOne_tokenLength = 0;
 int passOne_locctr = 0;
 int passOne_end = 0;
+
+int LTORG_Encounter = 0;
 
 void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
@@ -146,7 +150,11 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     } else if(strcmp(&passOne_tokens[1][0], "USE") == 0){
 
     } else if(strcmp(&passOne_tokens[1][0], "LTORG") == 0){
-
+        for(int i = LTORG_Encounter; i < litTab.size(); i++){
+            litTab[i].address = passOne_locctr;
+            passOne_locctr += litTab[i].length;
+        }
+        LTORG_Encounter = litTab.size();
     } else if(strcmp(&passOne_tokens[1][0], "EQU") == 0){
 
     } else if(strcmp(&passOne_tokens[1][0], "UNTIL") == 0){
@@ -168,7 +176,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
             //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
             if(index == -1){
-                symTab.push_back({passOne_tokens[0], passOne_locctr});
+                symTab.push_back({&passOne_tokens[0][0], passOne_locctr});
             } else {
                 std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
                 passOne_end = 2;
@@ -194,9 +202,6 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
             } else if(strcmp(&passOne_tokens[1][0], "RESB") == 0){
                 passOne_locctr += std::stoi(passOne_tokens[2]);
             } else if(strcmp(&passOne_tokens[1][0], "BYTE") == 0){
-                //passOne_locctr++;
-
-                // Nick here, putting this in as a quick fix, feel free to change
                 std::string byteCalculation(passOne_tokens[2]);
 
                 int bytes = byteCalculation.length() - 3;
@@ -236,6 +241,39 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                 }
 
             }
+        }
+    }
+
+    if(passOne_tokens[2][0] == '='){
+        int found = 0;
+        for(int i = 0; i < litTab.size(); i++){
+            if(strcmp(litTab[i].name.c_str(), &passOne_tokens[2][0]) == 0){
+                found = 1;
+                break;
+            }
+        }
+        if(found == 0){
+            int value = 0;
+            int length = 0;
+
+            if(passOne_tokens[2][1] == 'X'){
+                char* endptr;
+                value = strtol(&passOne_tokens[2][3], &endptr, 16);
+                length = ceil((int)(endptr - &passOne_tokens[2][3]) / 2);
+            } else if(passOne_tokens[2][1] == 'C'){
+                int i = 2;
+                while(passOne_tokens[2][++i] != '\''){
+                    value += passOne_tokens[2][i] << ((i - 3) * 8);
+                    length++;
+                }
+                if(i >= PASSONE_TOKEN_BUFFER_SIZE){
+                    std::cerr << "ERROR: matching \' not found on litteral in line " << passOne_lineCounter << std::endl;
+                    passOne_end = 2;
+                    return;
+                }
+            }
+
+            litTab.push_back({&passOne_tokens[2][0], value, length, 0});
         }
     }
 
@@ -356,6 +394,11 @@ std::string scixeAssembler::passOne(std::string file){
     }
 
     if(passOne_end == 0) passOne_EndLineFunc(outFile);
+
+    for(int i = LTORG_Encounter; i < litTab.size(); i++){
+        litTab[i].address = passOne_locctr;
+        passOne_locctr += litTab[i].length;
+    }
 
     passOne_lineCounter = 0;
     passOne_end = 0;
