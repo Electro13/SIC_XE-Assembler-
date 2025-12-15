@@ -21,13 +21,13 @@ int main() {
 
     std::cout << std::endl;
 
-    if(scixeAssembler::assembleFile("prog_blocks.txt")){
+    if(scixeAssembler::assembleFile("control_section.txt")){
         std::cerr << "Assembly failed!" << std::endl;
     }
 
     std::cout << std::endl;
 
-    if(scixeAssembler::assembleFile("control_section.txt")){
+    if(scixeAssembler::assembleFile("prog_blocks.txt")){
         std::cerr << "Assembly failed!" << std::endl;
     }
 
