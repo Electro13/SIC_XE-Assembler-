@@ -590,8 +590,29 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         //get substring
                         std::string numStr = tokens[symbolLoc].substr(1);
 
-                        //string to int
-                        operandAddress = std::stoi(numStr);
+                        //if it is a number
+                        if (std::isdigit(numStr[0])) {
+                            //string to int
+                            operandAddress = std::stoi(numStr);
+
+                        } else {
+                            bool isFound = false;
+                            int k = 0;
+                            while (!isFound) {
+                                if (symTab[k].symbol == numStr) {
+                                    isFound = true;
+                                    operandAddress = symTab[k].locctr;
+                                }
+
+                                k++;
+
+                                if (k >= symTab.size()) {
+                                    //not found
+                                    isFound = true;
+                                    operandAddress = 0x00;
+                                }
+                            }
+                        }
                     }
                     else if (tokens[symbolLoc][0] == '@') {
                         //indirect
