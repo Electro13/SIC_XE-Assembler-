@@ -680,7 +680,21 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         }
                     }
 
-                    if (tokens[symbolLoc][0] == '#' || tokens[symbolLoc][0] == '@' || std::isdigit(tokens[symbolLoc][0])) {
+                    //check for literals
+                    if (tokens[symbolLoc][0] == '=') {
+                        //literal
+                        isSymbol = false;
+
+                        bool isLitFound = false;
+                        for (int k = 0; k < litTab.size(); k++) {
+                            if (tokens[symbolLoc] == litTab[k].name) {
+                                isLitFound = true;
+                                operandAddress = litTab[k].address;
+                                break;
+                            }
+                        }
+                    
+                    } else if (tokens[symbolLoc][0] == '#' || tokens[symbolLoc][0] == '@' || std::isdigit(tokens[symbolLoc][0])) {
                         isSymbol = false;
 
                         if (tokens[symbolLoc][0] == '#') {
