@@ -53,11 +53,15 @@ struct scixeAsm_literal {
 //macro information
 struct scixeAsm_macro {
     std::string label;
-    std::vector<int[PASSONE_TOKEN_COUNT][PASSONE_TOKEN_BUFFER_SIZE]> data;
+    std::vector<std::vector<std::string>> data;
     std::vector<std::string> parameters;
 };
 
-
+struct scixeAsm_ext {
+    std::string label;
+    int locctr;
+    int controlSect;
+};
 
 //assembler class
 class scixeAssembler {
@@ -71,6 +75,7 @@ private:
     //pass one of the assembler. takes the name of the assembly file and returns the name of the intermediate file.
     static std::string passOne(std::string file);
     static void passOne_EndLineFunc(FILE* outfile);
+    static int macroProcessor();
 
     //pass two of the assembler. takes the name of the intermediate file and returns whether the program ran successfully or not.
     static bool passTwo(std::string file, std::string filename);
@@ -86,6 +91,9 @@ private:
 
     //macro table
     static std::vector<scixeAsm_macro> mTab;
+
+    //external reference table
+    static std::vector<scixeAsm_ext> extTab;
 
 };
 
