@@ -888,9 +888,9 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         objectProgram << referRecord.str();
     }
 
-    //initialize first Text record
-    objectProgram << "T" << start;
     int currentLength = 0x00;
+    int currentTextRecordStart = 0;
+    std::stringstream currentTextRecord;
 
     //while OPCODE != "END"
     for (int k = currentLine; k < lines.size(); k++) {
@@ -1522,24 +1522,28 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             } else {
                 hasObjectCode = false;
             }
-            //if object code will not fit into the current Text record
-            if (currentLength == 0x00) {
-                currentLength = addressLength;
-                objectProgram << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << addressLength;
-            }
-            else if (currentLength != addressLength) {
-                //write Text record to object program
-                objectProgram << std::endl;
-                //initialize new Text record
-                objectProgram << "T";
-                objectProgram << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
-                objectProgram << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << addressLength;
-            }
-                
-            //add object code to Text record
-            objectProgram << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode;
 
-            currentLength = addressLength;
+            if (hasObjectCode) {
+                //if object code will not fit into the current Text record
+                std::cout << "current address+len " << currentAddress << " + " << addressLength << std::endl; 
+                if (currentLength + addressLength > 30) {
+                    std::cout << "NEW T" << std::endl;
+                    //write text record
+                    objectProgram << "T"
+                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
+                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
+                    << currentTextRecord.str() << std::endl;
+
+                    currentLength = 0x00;
+                    currentTextRecordStart = currentAddress;
+                    currentTextRecord.clear();
+                }
+                    
+                //add object code to Text record
+                currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode;
+
+                currentLength += addressLength;
+            }
         }
 
         //write listing line (address, label, opcode, operand, object code)
@@ -1735,12 +1739,17 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     }
 
     LOCCTR += totalLength; //bytes
-    currentLength = 0x00; //resets text record
     litPool.clear();
     //end final ltorg
 
     //write last Text record to object program
-    objectProgram << std::endl;
+    //write text record
+    if (!currentTextRecord.str().empty()) {
+        objectProgram << "T"
+        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
+        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
+        << currentTextRecord.str() << std::endl;
+    }
 
     //check for any last modification records
     if (!modTab.empty()) {

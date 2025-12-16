@@ -1,0 +1,11 @@
+000000           LDS       #3        6D0003
+000003           LDT       #300      75012C
+000006           LDX       #0        050000
+000009 ADDLP     LDA       ALPHA,X   03A00D
+00000C           ADD       BETA,X    1BA136
+00000F           STA       GAMMA,X   0FA25F
+000012           ADDR      S,X       9041
+000014           COMPR     X,T       A015
+000016           JLT       ADDLP     3B2FF0
+       ALPHA     RESW      100       
+       BETA      RESW      100       
