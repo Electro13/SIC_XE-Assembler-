@@ -127,6 +127,8 @@ int LTORG_Encounter = 0;
 
 int passOne_progBlock = 0;
 
+int passOne_controlSect = 0;
+
 void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
     passOne_state = WHITESPACE;
@@ -145,7 +147,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     } else if(strcmp(&passOne_tokens[1][0], "BASE") == 0){
         
     } else if(strcmp(&passOne_tokens[1][0], "EXTDEF") == 0){
-    
+        
     } else if(strcmp(&passOne_tokens[1][0], "EXTREF") == 0){
     
     } else if(strcmp(&passOne_tokens[1][0], "MACRO") == 0){
@@ -184,6 +186,12 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
     } else if(strcmp(&passOne_tokens[1][0], "CSECT") == 0){
 
+        passOne_controlSect++;
+        passOne_progBlock = 0;
+        for(int i = 0; i < progTab.size(); i++){
+            progTab[passOne_progBlock].locctr = 0;
+        }
+        
     } else {
         //check for data in the label field
         if(passOne_tokens[0][0] != '\0'){
@@ -199,7 +207,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
 
             //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
             if(index == -1){
-                symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr});
+                symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr, passOne_progBlock, passOne_controlSect});
             } else {
                 std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
                 passOne_end = 2;
@@ -439,6 +447,7 @@ std::string scixeAssembler::passOne(std::string file){
 
     LTORG_Encounter = 0;
     passOne_progBlock = 0;
+    passOne_controlSect = 0;
 
     //return outfile name
     return outFileLocation;

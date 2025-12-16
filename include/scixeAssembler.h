@@ -34,6 +34,7 @@ struct scixeAsm_symbol {
     std::string symbol;
     int locctr;
     int progBlock;
+    int controlSect;
 };
 
 //literal information
