@@ -113,7 +113,7 @@ typedef enum{
     TOKEN,
 } passOne_pushdownStates;
 
-const int PASSONE_TOKEN_BUFFER_SIZE = 20;
+const int PASSONE_TOKEN_BUFFER_SIZE = 100;
 const int PASSONE_TOKEN_COUNT = 3;
 
 char passOne_tokens[PASSONE_TOKEN_COUNT][PASSONE_TOKEN_BUFFER_SIZE];
@@ -130,15 +130,36 @@ int passOne_progBlock = 0;
 int passOne_controlSect = 0;
 
 void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
-
+    passOne_lineCounter++;
     passOne_state = WHITESPACE;
     passOne_tokenNum = 0;
     passOne_tokenLength = 0;
 
+    //check for data in the label field
+    if(passOne_tokens[0][0] != '\0'){
+        
+        int index = -1;
+        
+        for(int i = 0; i < symTab.size(); i++){
+            if(strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
+                index = i;
+                break;
+            }
+        }
+
+        //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
+        if(index == -1){
+            symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr, passOne_progBlock, passOne_controlSect});
+        } else {
+            std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
+            passOne_end = 2;
+            return;
+        }
+    }
+
     if(strcmp(&passOne_tokens[1][0], "START") == 0){
 
         progTab[passOne_progBlock].locctr = std::stoi(&passOne_tokens[2][0]);
-        return;
 
     } else if(strcmp(&passOne_tokens[1][0], "END") == 0){
 
@@ -193,27 +214,6 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
         }
         
     } else {
-        //check for data in the label field
-        if(passOne_tokens[0][0] != '\0'){
-            
-            int index = -1;
-            
-            for(int i = 0; i < symTab.size(); i++){
-                if(strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
-                    index = i;
-                    break;
-                }
-            }
-
-            //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
-            if(index == -1){
-                symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr, passOne_progBlock, passOne_controlSect});
-            } else {
-                std::cerr << "ERROR: duplicate symbol " << &passOne_tokens[0][0] << " definition on line " << passOne_lineCounter << std::endl;
-                passOne_end = 2;
-                return;
-            }
-        }
 
         //check for data in the opcode field
         if(passOne_tokens[1][0] != '\0'){
@@ -420,8 +420,6 @@ std::string scixeAssembler::passOne(std::string file){
             break;
 
         }
-
-        passOne_lineCounter++;
     
     }
 
