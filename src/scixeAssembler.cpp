@@ -93,6 +93,14 @@ const scixeAsm_opCode opTab[] = {
 };
 
 bool scixeAssembler::assembleFile(std::string file){
+    symTab.clear();
+    litTab.clear();
+    progTab.clear();
+    mTab.clear();
+    extDefTab.clear();
+    extRefTab.clear();
+    modTab.clear();
+
 
     std::cout << "Assembling " << file << std::endl;
 
@@ -577,7 +585,8 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                     } else if(passOne_tokens[2][1] == 'C'){
                         int i = 2;
                         while(passOne_tokens[2][++i] != '\''){
-                            value += passOne_tokens[2][i] << ((i - 3) * 8);
+                            value <<= 8;
+                            value += passOne_tokens[2][i];
                             length++;
                         }
                         if(i >= PASSONE_TOKEN_BUFFER_SIZE){
