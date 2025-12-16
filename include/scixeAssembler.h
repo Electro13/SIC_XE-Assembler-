@@ -57,10 +57,22 @@ struct scixeAsm_macro {
     std::vector<std::string> parameters;
 };
 
-struct scixeAsm_ext {
+struct scixeAsm_extDef {
     std::string label;
     int locctr;
     int controlSect;
+};
+
+struct scixeAsm_extRef {
+    std::string label;
+    int controlSect;
+};
+
+struct scixeAsm_modifications {
+    int address;
+    int length;
+    char flag;
+    std::string symbol;
 };
 
 //assembler class
@@ -92,8 +104,14 @@ private:
     //macro table
     static std::vector<scixeAsm_macro> mTab;
 
+    //external definition table
+    static std::vector<scixeAsm_extDef> extDefTab;
+
     //external reference table
-    static std::vector<scixeAsm_ext> extTab;
+    static std::vector<scixeAsm_extRef> extRefTab;
+
+    //modifications table
+    static std::vector<scixeAsm_modifications> modTab;
 
 };
 
