@@ -1549,7 +1549,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 }
                     
                 //add object code to Text record
-                currentTextRecord << std::setw(objectCodeSize) << std::left << std::setfill('0') << std::hex << std::uppercase << objectCode << "^";
+                currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode << "^";
 
                 currentLength += addressLength;
             }
@@ -1585,7 +1585,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         if (hasObjectCode) {
             //convert byte to num
             std::stringstream humanReadableObjCode;
-            humanReadableObjCode << std::setw(objectCodeSize) << std::left << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
+            humanReadableObjCode << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
             listing << humanReadableObjCode.str() << std::endl;
         } else {
             listing << std::endl;
