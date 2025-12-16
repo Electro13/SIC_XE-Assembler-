@@ -142,8 +142,10 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
         
         for(int i = 0; i < symTab.size(); i++){
             if(strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
-                index = i;
-                break;
+                if (symTab[i].controlSect == passOne_controlSect) {
+                    index = i;
+                    break;
+                }
             }
         }
 
