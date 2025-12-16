@@ -600,7 +600,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             std::string baseSymbol = tokens[opcodeLoc + 1];
             for (int l = 0; l < symTab.size(); l++) {
                 if (symTab[l].symbol == baseSymbol) {
-                    baseRegister = symTab[l].locctr;
+                    baseRegister = progTab[symTab[l].progBlock].start + symTab[l].locctr;
                     break;
                 }
             }
@@ -839,7 +839,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                                 while (!isFound) {
                                     if (symTab[k].symbol == numStr) {
                                         isFound = true;
-                                        operandAddress = symTab[k].locctr;
+                                        operandAddress = progTab[symTab[k].progBlock].start + symTab[k].locctr;
                                     }
 
                                     k++;
@@ -865,7 +865,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             int index = 0;
                             while (!isFound) {
                                 if (symTab[index].symbol == symbolName) {
-                                    operandAddress = symTab[index].locctr;
+                                    operandAddress = progTab[symTab[index].progBlock].start + symTab[index].locctr;
                                     isFound = true;
                                 }
                                 
@@ -893,7 +893,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         if (found) {
                             //if found
                             //store symbol value as operand address
-                            operandAddress = symTab[symbolIndex].locctr;
+                            operandAddress = progTab[symTab[symbolIndex].progBlock].start + symTab[symbolIndex].locctr;
                         
                         } else {
                         //else
