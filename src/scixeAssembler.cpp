@@ -805,7 +805,11 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     }
 
     //length is last in file
-    std::string length = "LENGTH";
+    int length = 0;
+    for (int k = 0; k < progTab.size(); k++) {
+        length += progTab[k].locctr;
+    }
+
     lines.pop_back();
 
     //write Header record to object program
@@ -814,7 +818,8 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     
     std::transform(headerFileName.begin(), headerFileName.end(), headerFileName.begin(), ::toupper);
 
-    objectProgram << "H" << headerFileName << " " << start << length << std::endl;
+    objectProgram << "H" << headerFileName << " " << start
+    << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << length << std::endl;
 
     //initialize first Text record
     objectProgram << "T" << start;
@@ -1058,7 +1063,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             if (tokens[symbolLoc] == litTab[k].name) {
                                 isLitFound = true;
                                 litIndex = k;
-                                operandAddress = litTab[k].address;
+                                operandAddress = progTab[litTab[k].block].start + litTab[k].address;
                                 break;
                             }
                         }
