@@ -149,7 +149,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
             }
         }
 
-        //make sure there are no duplicate symbols, then if not push the symbol to the end of the symtab
+        //make sure there are no duplicate symbols, then if not push the symbol to the end of the symTab
         if(index == -1){
             symTab.push_back({&passOne_tokens[0][0], progTab[passOne_progBlock].locctr, passOne_progBlock, passOne_controlSect});
         } else {
@@ -323,10 +323,17 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     }
 
     if(emptyCount < PASSONE_TOKEN_COUNT) fprintf(outfile, "\n");
+
+    int blockStartLocation = 0;
+    for(int i = 0; i < progTab.size(); i++){
+        progTab[i].start = blockStartLocation;
+        blockStartLocation += progTab[i].locctr;
+    }
 }
 
 std::string scixeAssembler::passOne(std::string file){
 
+    symTab.resize(1);
     progTab.push_back({"", 0});
 
     //open file to read from
@@ -853,7 +860,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             //get substring
                             std::string symbolName = tokens[symbolLoc].substr(1);
                             
-                            //search SYMTAB
+                            //search symTab
                             bool isFound = false;
                             int index = 0;
                             while (!isFound) {
@@ -873,7 +880,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                     }
 
                     if (isSymbol) {
-                        //search SYMTAB for OPERAND
+                        //search symTab for OPERAND
                         bool found = false;
                         int symbolIndex;
                         for (int j = 0; j < symTab.size(); j++) {

@@ -27,6 +27,7 @@ struct scixeAsm_opCode {
 struct progBlock {
     std::string label;
     int locctr;
+    int start;
 };
 
 //symbol information
