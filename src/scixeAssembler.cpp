@@ -484,6 +484,12 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         lines.push_back(line);
     }
 
+    //catch seg fault
+    if (lines.empty()) {
+        std::cout << "No lines in intermediate file" << std::endl;
+        return 1;
+    }
+
     std::string token = "";
     std::vector<std::string> tokens;
     std::istringstream iss(lines[0]);
