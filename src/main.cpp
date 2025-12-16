@@ -4,12 +4,12 @@
 int main() {
 
     std::string files[] = {
-        //"basic.txt",
-        //"functions.txt",
-        //"macros.txt",
-        //"control_section.txt",
+        "basic.txt",
+        "functions.txt",
+        "macros.txt",
+        "control_section.txt",
         "literals.txt",
-        //"prog_blocks.txt"
+        "prog_blocks.txt"
     };
 
     for (int k = 0; k < std::size(files); k++) {
