@@ -935,6 +935,9 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
         int currentAddress = LOCCTR;
 
+        //imediate addressing
+        bool isImmediateAddrSymbol = false;
+
         //literal pool
         bool isLTORG = false;
 
@@ -1225,6 +1228,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                                 while (!isFound) {
                                     if (symTab[k].symbol == numStr) {
                                         isFound = true;
+                                        isImmediateAddrSymbol = true;
                                         operandAddress = progTab[symTab[k].progBlock].start + symTab[k].locctr;
                                     }
 
@@ -1313,6 +1317,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                     LOCCTR += addressLength;
                 }
                 else if (format == FORMAT_3_4) {
+
                     objectCodeSize = 6;
                     addressLength = 3;
                     objectCode = code;
@@ -1335,6 +1340,11 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         addressLength = 4;
                         //disp = TA is Target address
                         disp = operandAddress;
+
+                        //dont forget b and p and e
+                        objectCode <<= 3;
+                        objectCode += 1;
+
                         //extend by 8 bits
                         objectCode <<= 20;
                         objectCode += disp;
@@ -1344,7 +1354,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         //always start with PC-relative
 
                         //deal with immediate addressing
-                        if (n == 0 && i == 1) {
+                        if (n == 0 && i == 1 && isImmediateAddrSymbol == false) {
                             disp = operandAddress;
                             p = 0;
                             b = 0;
@@ -1525,22 +1535,21 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
             if (hasObjectCode) {
                 //if object code will not fit into the current Text record
-                std::cout << "current address+len " << currentAddress << " + " << addressLength << std::endl; 
                 if (currentLength + addressLength > 30) {
-                    std::cout << "NEW T" << std::endl;
                     //write text record
                     objectProgram << "T"
-                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
-                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
+                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
+                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
                     << currentTextRecord.str() << std::endl;
 
                     currentLength = 0x00;
                     currentTextRecordStart = currentAddress;
+                    currentTextRecord.str("");
                     currentTextRecord.clear();
                 }
                     
                 //add object code to Text record
-                currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode;
+                currentTextRecord << std::setw(objectCodeSize) << std::left << std::setfill('0') << std::hex << std::uppercase << objectCode << "^";
 
                 currentLength += addressLength;
             }
@@ -1576,7 +1585,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         if (hasObjectCode) {
             //convert byte to num
             std::stringstream humanReadableObjCode;
-            humanReadableObjCode << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
+            humanReadableObjCode << std::setw(objectCodeSize) << std::left << std::setfill('0') << std::hex << std::uppercase << static_cast<int>(objectCode);
             listing << humanReadableObjCode.str() << std::endl;
         } else {
             listing << std::endl;
@@ -1746,8 +1755,8 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     //write text record
     if (!currentTextRecord.str().empty()) {
         objectProgram << "T"
-        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
-        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
+        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
+        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
         << currentTextRecord.str() << std::endl;
     }
 
