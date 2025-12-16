@@ -17,6 +17,9 @@ std::vector<scixeAsm_literal> scixeAssembler::litTab;
 //program block table
 std::vector<progBlock> scixeAssembler::progTab;
 
+//macro table
+std::vector<scixeAsm_macro> scixeAssembler::mTab;
+
 //operation table
 const scixeAsm_opCode opTab[] = {
     {"ADD", 0x18, FORMAT_3_4,},
@@ -113,9 +116,6 @@ typedef enum{
     TOKEN,
 } passOne_pushdownStates;
 
-const int PASSONE_TOKEN_BUFFER_SIZE = 100;
-const int PASSONE_TOKEN_COUNT = 3;
-
 char passOne_tokens[PASSONE_TOKEN_COUNT][PASSONE_TOKEN_BUFFER_SIZE];
 passOne_pushdownStates passOne_state = WHITESPACE;
 int passOne_lineCounter = 0;
@@ -141,7 +141,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
         int index = -1;
         
         for(int i = 0; i < symTab.size(); i++){
-            if(strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
+            if(passOne_controlSect != symTab[i].controlSect && strcmp(&passOne_tokens[0][0], symTab[i].symbol.c_str()) == 0){
                 if (symTab[i].controlSect == passOne_controlSect) {
                     index = i;
                     break;
@@ -168,7 +168,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
         passOne_end = 1;
 
     } else if(strcmp(&passOne_tokens[1][0], "BASE") == 0){
-        
+        //nothing needs to be done on pass 1 from what I can tell
     } else if(strcmp(&passOne_tokens[1][0], "EXTDEF") == 0){
         
     } else if(strcmp(&passOne_tokens[1][0], "EXTREF") == 0){
@@ -177,10 +177,6 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     
     } else if(strcmp(&passOne_tokens[1][0], "MEND") == 0){
     
-    } else if(strcmp(&passOne_tokens[1][0], "RDBUFF") == 0){
-
-    } else if(strcmp(&passOne_tokens[1][0], "WRBUFF") == 0){
-
     } else if(strcmp(&passOne_tokens[1][0], "USE") == 0){
 
         int found = 0;
@@ -200,10 +196,78 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
         for(int i = LTORG_Encounter; i < litTab.size(); i++){
             litTab[i].address = progTab[passOne_progBlock].locctr;
             progTab[passOne_progBlock].locctr += litTab[i].length;
+            litTab[i].block = passOne_progBlock;
         }
         LTORG_Encounter = litTab.size();
 
     } else if(strcmp(&passOne_tokens[1][0], "EQU") == 0){
+
+        int index = 0;
+        std::vector<int> delimiters = {-1};
+        std::vector<int> delType = {0};
+        while(passOne_tokens[2][index] != '\0'){
+            if(passOne_tokens[2][index] == '-'){
+                delimiters.push_back(index);
+                delType.push_back(1);
+            } else if(passOne_tokens[2][index] == '+'){
+                delimiters.push_back(index);
+                delType.push_back(2);
+            }
+            index++;
+        }
+        delimiters.push_back(index);
+        delType.push_back(0);
+        
+        std::vector<int> symbols;
+        for(int j = 1; j < delimiters.size(); j++){
+
+            int found = 0;
+
+            char* buffer = (char*)malloc((delimiters[j] - delimiters[j - 1] + 1) * sizeof(char));
+            int l = 0;
+            for(int k = delimiters[j - 1] + 1; k < delimiters[j]; k++){
+                *(buffer + l++) = passOne_tokens[2][k];
+            }
+            *(buffer + l) = '\0';
+
+            if(strcmp(buffer, "*") == 0){
+
+                symbols.push_back(symTab.size() - 1);
+                found = 1;
+
+            } else {
+
+                for(int i = 0; i < symTab.size(); i++){
+                    if(strcmp(buffer, symTab[i].symbol.c_str()) == 0){
+                        symbols.push_back(i);
+                        found = 1;
+                        break;
+                    }
+                }
+
+            }
+
+            if(found == 0){
+                std::cerr << "ERROR: symbol " << buffer << " not found" << std::endl;
+                passOne_end = 2;
+                return;
+            }
+
+            free(buffer);
+        }
+
+        int total = symTab[symbols[0]].locctr;
+        for(int i = 1; i < delType.size() - 1; i++){
+            if(delType[i] == 1){
+                total -= symTab[symbols[i]].locctr;
+            } else if(delType[i] == 2){
+                total += symTab[symbols[i]].locctr;
+            }
+        }
+
+        symTab[symTab.size() - 1].locctr = total;
+
+        return;
 
     } else if(strcmp(&passOne_tokens[1][0], "UNTIL") == 0){
 
@@ -323,17 +387,10 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     }
 
     if(emptyCount < PASSONE_TOKEN_COUNT) fprintf(outfile, "\n");
-
-    int blockStartLocation = 0;
-    for(int i = 0; i < progTab.size(); i++){
-        progTab[i].start = blockStartLocation;
-        blockStartLocation += progTab[i].locctr;
-    }
 }
 
 std::string scixeAssembler::passOne(std::string file){
 
-    symTab.resize(1);
     progTab.push_back({"", 0});
 
     //open file to read from
@@ -434,9 +491,16 @@ std::string scixeAssembler::passOne(std::string file){
 
     if(passOne_end == 0) passOne_EndLineFunc(outFile);
 
+    int blockStartLocation = 0;
+
+    for(int i = 0; i < progTab.size(); i++){
+        progTab[i].start = blockStartLocation;
+        blockStartLocation += progTab[i].locctr;
+    }
+
     for(int i = LTORG_Encounter; i < litTab.size(); i++){
-        litTab[i].address = progTab[passOne_progBlock].locctr;
-        progTab[passOne_progBlock].locctr += litTab[i].length;
+        litTab[i].address = blockStartLocation;
+        blockStartLocation += litTab[i].length;
     }
 
     passOne_lineCounter = 0;

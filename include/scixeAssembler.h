@@ -7,6 +7,9 @@
 #include <sstream>
 #include <vector>
 
+#define PASSONE_TOKEN_BUFFER_SIZE 100
+#define PASSONE_TOKEN_COUNT 3
+
 //instuction formats
 typedef enum {
     FORMAT_1 = 1,
@@ -44,7 +47,17 @@ struct scixeAsm_literal {
     int value; //ex. 0A (as int)
     int length; //in bytes
     int address; //assigned at end of file or LTORG
+    int block;
 };
+
+//macro information
+struct scixeAsm_macro {
+    std::string label;
+    std::vector<int[PASSONE_TOKEN_COUNT][PASSONE_TOKEN_BUFFER_SIZE]> data;
+    std::vector<std::string> parameters;
+};
+
+
 
 //assembler class
 class scixeAssembler {
@@ -70,6 +83,9 @@ private:
 
     //program block table
     static std::vector<progBlock> progTab;
+
+    //macro table
+    static std::vector<scixeAsm_macro> mTab;
 
 };
 
