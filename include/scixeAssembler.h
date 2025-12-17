@@ -39,6 +39,7 @@ struct scixeAsm_symbol {
     int locctr;
     int progBlock;
     int controlSect;
+    char type; //either R (relocateable) or A (absolute)
 };
 
 //literal information
