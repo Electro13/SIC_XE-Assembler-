@@ -1613,10 +1613,9 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 }
                 
                 //write Text record to object program
-                objectProgram << std::endl;
                 //initialize new Text record
                 objectProgram << "T";
-                objectProgram << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
+                objectProgram << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentAddress;
                 objectProgram << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << totalLength;
 
                 for (int d = 0; d < litPool.size(); d++) {
@@ -1625,7 +1624,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                     //write listing lines
                     //LOC * name value
                     std::stringstream ss;
-                    ss << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << LOCCTR + litTab[litPool[d]].length << " ";
+                    ss << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentAddress << " ";
                     listing << ss.str();
 
                     listing << std::left << std::setw(9) << std::setfill(' ') << "*" << " ";
@@ -1635,7 +1634,10 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                     std::stringstream humanReadableObjCode;
                     humanReadableObjCode << std::setw(litTab[litPool[d]].length * 2) << std::right << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
                     listing << humanReadableObjCode.str() << std::endl;
+
+                    currentAddress += litTab[litPool[d]].length;
                 }
+                objectProgram << std::endl;
             }
 
             LOCCTR += totalLength; //bytes
@@ -1731,19 +1733,18 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         }
         
         //write Text record to object program
-        objectProgram << std::endl;
         //initialize new Text record
         objectProgram << "T";
-        objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR;
-        objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength;
+        objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR << "^";
+        objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength << "^";
 
         for (int d = 0; d < litPool.size(); d++) {
-            objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
+            objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value << "^";
 
             //write listing lines
             //LOC * name value
             std::stringstream ss;
-            ss << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR + litTab[litPool[d]].length << " ";
+            ss << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << LOCCTR << " ";
             listing << ss.str();
 
             listing << std::left << std::setw(9) << std::setfill(' ') << "*" << " ";
@@ -1753,7 +1754,10 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             std::stringstream humanReadableObjCode;
             humanReadableObjCode << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
             listing << humanReadableObjCode.str() << std::endl;
+
+            LOCCTR += litTab[litPool[d]].length;
         }
+        objectProgram << std::endl;
     }
 
     LOCCTR += totalLength; //bytes
