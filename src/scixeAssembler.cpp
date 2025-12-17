@@ -494,6 +494,10 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                                 }
 
                                 for(int i = 0; i < mTab[index].data.size(); i++){
+
+                                    if(i == 0){
+                                        mTab[index].data[0][0] = mTab[index].label;
+                                    }
                                     
                                     for(int j = 0; j < PASSONE_TOKEN_COUNT; j++){
                                         strcpy(&passOne_tokens[j][0], mTab[index].data[i][j].c_str());
@@ -630,6 +634,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
     for(int i = 0; i < PASSONE_TOKEN_COUNT; i++){
         passOne_tokens[i][0] = '\0';
     }
+    if(passOne_macroToggle)
 }
 
 std::string scixeAssembler::passOne(std::string file){
