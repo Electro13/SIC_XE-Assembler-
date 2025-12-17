@@ -1322,6 +1322,17 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                             //store symbol value as operand address
                             operandAddress = progTab[symTab[symbolIndex].progBlock].start + symTab[symbolIndex].locctr;
                         
+                        } else if (tokens[symbolLoc][0] == '*') {
+                            //expression
+                            std::string expStr = tokens[symbolLoc].substr(2, tokens[symbolLoc].length() - 2);
+                            int expOperand = std::stoi(expStr);
+
+                            if (tokens[symbolLoc][1] == '-') {
+                                operandAddress = currentAddress - expOperand;
+                            } else {
+                                operandAddress = currentAddress + expOperand;
+                            }
+
                         } else {
                         //else
                             //store 0 as operand address
