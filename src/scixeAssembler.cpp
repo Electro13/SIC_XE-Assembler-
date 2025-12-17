@@ -1263,7 +1263,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                                         //if from EQU, dont add progTab
                                         if (symTab[k].type == 'A') {
                                             operandAddress = symTab[k].locctr;
-                                            
+
                                         } else {
                                             operandAddress = progTab[symTab[k].progBlock].start + symTab[k].locctr;
                                         }
@@ -1566,6 +1566,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 for (int k = 0; k < progTab.size(); k++) {
                     if (tokens[opcodeLoc + 1] == progTab[k].label) {
                         progBlockToSwitch = k;
+                        break;
                     }
                 }
 
@@ -1585,26 +1586,28 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 hasObjectCode = false;
             }
 
-            if (hasObjectCode) {
-                //if object code will not fit into the current Text record
-                if ((currentLength + addressLength > 30) || flushTextRecord) {
-                    flushTextRecord = false;
+            //if object code will not fit into the current Text record
+            if ((currentLength + addressLength > 30) || flushTextRecord || isLTORG) {
+                flushTextRecord = false;
 
-                    if (!currentTextRecord.str().empty()) {
-                        //write text record
-                        objectProgram << "T"
-                        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
-                        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
-                        << currentTextRecord.str() << std::endl;
+                if (!currentTextRecord.str().empty()) {
+                    //write text record
+                    objectProgram << "T"
+                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
+                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
+                    << currentTextRecord.str() << std::endl;
 
-                        currentLength = 0x00;
-                        currentTextRecordStart = currentAddress;
-                        currentTextRecord.str("");
-                        currentTextRecord.clear();
-                    }
+                    currentLength = 0x00;
+                    currentTextRecord.str("");
+                    currentTextRecord.clear();
                 }
-                    
+            }
+            
+            if (hasObjectCode) {
                 //add object code to Text record
+                if (currentLength == 0) {
+                    currentTextRecordStart = progTab[currentProgramBlock].start + currentAddress;
+                }
                 currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode << "^";
 
                 currentLength += addressLength;
@@ -1688,7 +1691,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             }
 
             LOCCTR += totalLength; //bytes
-            currentLength = 0x00; //resets text record
             litPool.clear();
         }
 
@@ -1762,7 +1764,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
             //initialize Text record
             objectProgram << "T" << start;
-            int currentLength = 0x00;
         }
 
         //read next input line
