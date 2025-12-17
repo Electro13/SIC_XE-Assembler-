@@ -119,11 +119,6 @@ bool scixeAssembler::assembleFile(std::string file){
 
     std::cout << "Pass 2 Completed" << std::endl;
 
-    symTab.clear();
-    litTab.clear();
-    progTab.clear();
-    mTab.clear();
-
     return err;
 
 }
@@ -496,7 +491,7 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                                 for(int i = 0; i < mTab[index].data.size(); i++){
 
                                     if(i == 0){
-                                        mTab[index].data[0][0] = mTab[index].label;
+                                        mTab[index].data[0][0] = &passOne_tokens[0][0];
                                     }
                                     
                                     for(int j = 0; j < PASSONE_TOKEN_COUNT; j++){

@@ -56,6 +56,7 @@ struct scixeAsm_macro {
     std::string label;
     std::vector<std::vector<std::string>> data;
     std::vector<std::string> parameters;
+    std::string symbol;
 };
 
 struct scixeAsm_extDef {
