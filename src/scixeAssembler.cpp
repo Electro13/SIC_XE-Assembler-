@@ -892,7 +892,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     for (int k = 0; k < extDefTab.size(); k++) {
         if (extDefTab[k].controlSect == currentControlSection) {
             defineRecord << std::setw(6) << std::left << std::setfill(' ') << extDefTab[k].label
-            << std::setw(6) << std::left << std::setfill('0') << std::hex << std::uppercase << extDefTab[k].locctr;
+            << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << extDefTab[k].locctr;
             hasDRecord = true;
         }
     }
@@ -925,6 +925,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     for (int k = currentLine; k < lines.size(); k++) {
 
         int operandAddress;
+        bool isExternalRef = false;
 
         token = "";
         tokens.clear();
@@ -961,6 +962,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         int objectCode = 0x00;
         int objectCodeSize = 6; //6 half bytes
         bool hasObjectCode = true;
+        bool showAddress = false;
 
         int currentAddress = LOCCTR;
 
@@ -1031,12 +1033,15 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                     std::string symbol = tokens[symbolLoc];
 
                     for (int k = 0; k < extRefTab.size(); k++) {
-                        if (symbol == extRefTab[k].label) {
+                        if (symbol == extRefTab[k].label && extRefTab[k].controlSect == currentControlSection) {
                             //add mod record
 
                             int modlength = 5;
 
                             modTab.push_back({currentAddress + 1, modlength, '+', symbol});
+
+                            operandAddress = 0x00;
+                            isExternalRef = true;
 
                             break;
 
@@ -1050,12 +1055,15 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                                 csv.push_back(value);
                             }
 
-                            if (csv[0] == extRefTab[k].label) {
+                            if ((csv[0] == extRefTab[k].label) && extRefTab[k].controlSect == currentControlSection) {
                                 //add mod record
 
                                 int modlength = 5;
 
                                 modTab.push_back({currentAddress + 1, modlength, '+', csv[0]});
+
+                                operandAddress = 0x00;
+                                isExternalRef = true;
 
                                 break;
                             }
@@ -1065,7 +1073,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
                 //if there is a symbol in OPERAND field
                 if (hasSymbol) {
-
                     int symbolLoc = opcodeLoc + 1;
                     std::string symbol = tokens[symbolLoc];
 
@@ -1305,22 +1312,24 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         }
                     }
 
-                    if (isSymbol) {
+                    if (isSymbol && !isExternalRef) {
                         //search symTab for OPERAND
+
                         bool found = false;
                         int symbolIndex;
                         for (int j = 0; j < symTab.size(); j++) {
-                            if (symTab[j].symbol == symbol) {
+                            if (symTab[j].symbol == symbol && symTab[j].controlSect == currentControlSection) {
                                 found = true;
                                 symbolIndex = j;
+                                break;
                             }
                         }
 
                         if (found) {
                             //if found
                             //store symbol value as operand address
-                            operandAddress = progTab[symTab[symbolIndex].progBlock].start + symTab[symbolIndex].locctr;
-                        
+                            operandAddress = progTab[symTab[symbolIndex].progBlock].start + symTab[symbolIndex].locctr; 
+
                         } else if (tokens[symbolLoc][0] == '*') {
                             //expression
 
@@ -1541,20 +1550,18 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
                         int modlength = 6;
 
-                        if (csv[0] == extRefTab[k].label) {
+                        if (csv[0] == extRefTab[k].label && extRefTab[k].controlSect == currentControlSection) {
                             //add mod record
 
                             modTab.push_back({currentAddress + 1, modlength, '+', csv[0]});
 
-                            break;
                         }
 
-                        if (csv[1] == extRefTab[k].label) {
+                        if (csv[1] == extRefTab[k].label && extRefTab[k].controlSect == currentControlSection) {
                             //add mod record
 
                             modTab.push_back({currentAddress + 1, modlength, '-', csv[1]});
 
-                            break;
                         }
                     }
                 }
@@ -1562,10 +1569,12 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
 
             } else if (opcode == "RESW") {
                 hasObjectCode = false;
+                showAddress = true;
                 LOCCTR += 3 * std::stoi(tokens[opcodeLoc + 1]); //3 bytes per word
             
             } else if (opcode == "RESB") {
                 hasObjectCode = false;
+                showAddress = true;
                 LOCCTR += std::stoi(tokens[opcodeLoc + 1]); //1 byte
 
             } else if (opcode == "LTORG") {
@@ -1602,14 +1611,14 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             }
 
             //if object code will not fit into the current Text record
-            if ((currentLength + addressLength > 30) || flushTextRecord || isLTORG) {
+            if ((currentLength + addressLength > 30) || flushTextRecord || isLTORG || isCSECT) {
                 flushTextRecord = false;
 
                 if (!currentTextRecord.str().empty()) {
                     //write text record
                     objectProgram << "T"
-                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
-                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
+                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
+                    << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
                     << currentTextRecord.str() << std::endl;
 
                     currentLength = 0x00;
@@ -1623,7 +1632,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                 if (currentLength == 0) {
                     currentTextRecordStart = progTab[currentProgramBlock].start + currentAddress;
                 }
-                currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode << "^";
+                currentTextRecord << std::setw(objectCodeSize) << std::right << std::setfill('0') << std::hex << std::uppercase << objectCode;
 
                 currentLength += addressLength;
             }
@@ -1633,7 +1642,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         std::stringstream ss;
 
         //print current address if has object code
-        if (hasObjectCode) {
+        if (hasObjectCode || showAddress) {
             ss << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << progTab[currentProgramBlock].start + currentAddress << " ";
             listing << ss.str();
         } else {
@@ -1738,7 +1747,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             objectProgram << std::endl;
 
             isCSECT = false;
-            length = 0x00;
+            length = 0;
             LOCCTR = 0;
 
             objectProgram << std::endl << std::endl; // new line
@@ -1752,7 +1761,7 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             for (int k = 0; k < extDefTab.size(); k++) {
                 if (extDefTab[k].controlSect == currentControlSection) {
                     defineRecord << std::setw(6) << std::left << std::setfill(' ') << extDefTab[k].label
-                    << std::setw(6) << std::left << std::setfill('0') << std::hex << std::uppercase << extDefTab[k].locctr;
+                    << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << extDefTab[k].locctr;
                     hasDRecord = true;
                 }
             }
@@ -1776,12 +1785,18 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
             if (hasRRecord) {
                 objectProgram << referRecord.str();
             }
-
-            //initialize Text record
-            objectProgram << "T" << start;
         }
 
         //read next input line
+    }
+
+    //write last Text record to object program
+    //write text record
+    if (!currentTextRecord.str().empty()) {
+        objectProgram << "T"
+        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart
+        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength
+        << currentTextRecord.str() << std::endl;
     }
 
     //final ltorg
@@ -1798,11 +1813,11 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         //write Text record to object program
         //initialize new Text record
         objectProgram << "T";
-        objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << progTab[currentProgramBlock].start + LOCCTR << "^";
-        objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength << "^";
+        objectProgram << std::setw(6) << std::setfill('0') << std::hex << std::uppercase << progTab[currentProgramBlock].start + LOCCTR;
+        objectProgram << std::setw(2) << std::setfill('0') << std::hex << std::uppercase << totalLength;
 
         for (int d = 0; d < litPool.size(); d++) {
-            objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value << "^";
+            objectProgram << std::setw(litTab[litPool[d]].length * 2) << std::setfill('0') << std::hex << std::uppercase << litTab[litPool[d]].value;
 
             //write listing lines
             //LOC * name value
@@ -1827,15 +1842,6 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
     litPool.clear();
     //end final ltorg
 
-    //write last Text record to object program
-    //write text record
-    if (!currentTextRecord.str().empty()) {
-        objectProgram << "T"
-        << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << currentTextRecordStart << "^"
-        << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << currentLength << "^"
-        << currentTextRecord.str() << std::endl;
-    }
-
     //check for any last modification records
     if (!modTab.empty()) {
         //modification record for previous and E record
@@ -1843,10 +1849,10 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
         for (int k = 0; k < modTab.size(); k++) {
             //make modifications
             modificationRecord << "M"
-            << std::setw(6) << std::right << std::setfill('0') << std::hex << modTab[k].address
-            << std::setw(2) << std::right << std::setfill('0') << std::hex << modTab[k].length
-            << std::hex << modTab[k].flag
-            << std::setw(6) << std::left << std::setfill(' ') << std::hex << modTab[k].symbol << std::endl;
+            << std::setw(6) << std::right << std::setfill('0') << std::hex << std::uppercase << modTab[k].address
+            << std::setw(2) << std::right << std::setfill('0') << std::hex << std::uppercase << modTab[k].length
+            << std::hex << std::uppercase << modTab[k].flag
+            << std::setw(6) << std::left << std::setfill(' ') << std::hex << std::uppercase << modTab[k].symbol << std::endl;
         }
 
         objectProgram << modificationRecord.str();
