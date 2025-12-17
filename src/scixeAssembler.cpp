@@ -149,10 +149,12 @@ int passOne_controlSect = 0;
 
 int passOne_macroToggle = 0;
 int passOne_currentMacro;
+int passOneMacroNeeded = 1;
 std::vector<std::string> currentMacroParameter;
 std::vector<std::string> currentMacroParameterValue;
 
 int scixeAssembler::macroProcessor(){
+    passOneMacroNeeded = 1;
 
     int index = 0;
     std::vector<int> delimiters = {-1};
@@ -203,6 +205,7 @@ int scixeAssembler::macroProcessor(){
             // std::cerr << "ERROR: symbol " << buffer << " not found" << std::endl;
             // passOne_end = 2;
             free(buffer);
+            passOneMacroNeeded = 0;
             return 0;
         }
 
@@ -546,8 +549,9 @@ void scixeAssembler::passOne_EndLineFunc(FILE* outfile){
                                     }
 
                                     int total = macroProcessor();
-
-                                    sprintf(&passOne_tokens[2][0], "%d", total);
+                                    if(passOneMacroNeeded == 1){
+                                        sprintf(&passOne_tokens[2][0], "%d", total);
+                                    }
 
                                     passOne_EndLineFunc(outfile);
 
