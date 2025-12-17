@@ -1,0 +1,52 @@
+COPY START 0 
+000000 FIRST     STL       RETADR    172063
+000003 CLOOP     JSUB      RDREC     4B2021
+000006           LDA       LENGTH    032060
+000009           COMP      #0        290000
+00000C           JEQ       ENDFIL    332006
+00000F           JSUB      WRREC     4B203B
+000012           J         CLOOP     3F2FEE
+000015 ENDFIL    LDA       =C'EOF'   032055
+000018           STA       BUFFER    0F2056
+00001B           LDA       #3        010003
+00001E           STA       LENGTH    0F2048
+000021           JSUB      WRREC     4B2029
+000024           J         @RETADR   3E203F
+                 USE       CDATA     
+       RETADR    RESW      1         
+       LENGTH    RESW      1         
+                 USE       CBLKS     
+       BUFFER    RESB      4096      
+       BUFEND    EQU       *         
+       MAXLEN    EQU       BUFEND-BUFFER 
+                 USE       
+000027 RDREC     CLEAR     X         B410
+000029           CLEAR     A         B400
+00002B           CLEAR     S         B440
+00002D           +LDT      #MAXLEN   75101000
+000031 RLOOP     TD        INPUT     E32038
+000034           JEQ       RLOOP     332FFA
+000037           RD        INPUT     DB2032
+00003A           COMPR     A,S       A004
+00003C           JEQ       EXIT      332008
+00003F           STCH      BUFFER,X  57A02F
+000042           TIXR      T         B850
+000044           JLT       RLOOP     3B2FEA
+000047 EXIT      STX       LENGTH    13201F
+00004A           RSUB      4F0000
+                 USE       CDATA     
+00006C INPUT     BYTE      X'F1'     F1
+                 USE       
+00004D WRREC     CLEAR     X         B410
+00004F           LDT       LENGTH    772017
+000052 WLOOP     TD        =X'05'    E3201B
+000055           JEQ       WLOOP     332FFA
+000058           LDCH      BUFFER,X  53A016
+00005B           WD        =X'05'    DF2012
+00005E           TIXR      T         B850
+000060           JLT       WLOOP     3B2FEF
+000063           RSUB      4F0000
+                 USE       CDATA     
+                 LTORG     
+00006D *         =C'EOF'             454F46
+000070 *         =X'05'              05
