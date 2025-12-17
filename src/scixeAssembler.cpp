@@ -1328,13 +1328,18 @@ bool scixeAssembler::passTwo(std::string file, std::string filename){
                         
                         } else if (tokens[symbolLoc][0] == '*') {
                             //expression
-                            std::string expStr = tokens[symbolLoc].substr(2, tokens[symbolLoc].length() - 2);
-                            int expOperand = std::stoi(expStr);
 
-                            if (tokens[symbolLoc][1] == '-') {
-                                operandAddress = currentAddress - expOperand;
+                            if (tokens[symbolLoc].length() == 1) {
+                                operandAddress = currentAddress;
                             } else {
-                                operandAddress = currentAddress + expOperand;
+                                std::string expStr = tokens[symbolLoc].substr(2, tokens[symbolLoc].length() - 2);
+                                int expOperand = std::stoi(expStr);
+
+                                if (tokens[symbolLoc][1] == '-') {
+                                    operandAddress = currentAddress - expOperand;
+                                } else {
+                                    operandAddress = currentAddress + expOperand;
+                                }
                             }
 
                         } else {
